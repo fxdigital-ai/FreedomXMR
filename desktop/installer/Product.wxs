@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Per-user MSI (no admin prompt). Installs to %LOCALAPPDATA%\Programs\FreedomXMR.
+  Build: wix build Product.wxs -d Version=0.1.0 -d BinDir=..\dist -o FreedomXMR.msi
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="FreedomXMR"
+           Manufacturer="FreedomX"
+           Version="$(var.Version)"
+           UpgradeCode="226c48d3-f2ff-4f52-95d0-a97c7f597e87"
+           Scope="perUser"
+           Compressed="yes">
+    <SummaryInformation Description="Runs a Monero node to support the network. Does not mine." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of FreedomXMR is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="..\assets\running.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPCOMMENTS" Value="Runs a Monero node (monerod) to support the network. No mining." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="FreedomXMR" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component Id="AppExe" Guid="d2bce62a-538a-467c-b0f0-32ca9ad9e1bc">
+        <File Id="FreedomXMRExe" Source="$(var.BinDir)\FreedomXMR.exe" />
+        <RegistryValue Root="HKCU" Key="Software\FreedomXMR" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
+        <!-- The app writes this only if the user turns on "Start with Windows". -->
+        <RemoveRegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="FreedomXMR" />
+      </Component>
+      <Component Id="Monerod" Guid="7a511b17-86da-4887-8e2f-9c2f0384110c">
+        <File Id="MonerodExe" Source="$(var.BinDir)\monerod.exe" />
+        <RegistryValue Root="HKCU" Key="Software\FreedomXMR" Name="monerod" Type="string" Value="$(var.MoneroVersion)" KeyPath="yes" />
+      </Component>
+      <Component Id="Licenses" Guid="1662403c-1c55-413f-b6ab-f5ddb20f0160">
+        <File Id="MoneroLicense" Source="$(var.BinDir)\MONERO-LICENSE.txt" />
+        <RegistryValue Root="HKCU" Key="Software\FreedomXMR" Name="licenses" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="3da1d8c7-2b2a-483a-b0fe-e51d816d6b42">
+        <Shortcut Id="AppShortcut" Name="FreedomXMR" Description="Run a Monero node to support the network"
+                  Target="[INSTALLFOLDER]FreedomXMR.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\FreedomXMR" Name="shortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="FreedomXMR">
+      <ComponentGroupRef Id="AppFiles" />
+    </Feature>
+
+    <!-- Close the app (and with it monerod, via its job object) before files are removed. -->
+    <CustomAction Id="CloseApp" Directory="INSTALLFOLDER" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[System64Folder]taskkill.exe&quot; /F /T /IM FreedomXMR.exe" />
+    <!-- Open the app after a fresh install; it shows the consent page and does nothing until the user agrees. -->
+    <CustomAction Id="LaunchApp" Directory="INSTALLFOLDER" Execute="immediate" Return="asyncNoWait"
+                  ExeCommand="&quot;[INSTALLFOLDER]FreedomXMR.exe&quot;" />
+
+    <InstallExecuteSequence>
+      <Custom Action="CloseApp" Before="InstallValidate" Condition="Installed" />
+      <Custom Action="LaunchApp" After="InstallFinalize" Condition="NOT Installed AND NOT UILevel=2" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

@@ -1,0 +1,108 @@
+"use strict";
+const token = location.hash.slice(1);
+history.replaceState(null, "", "/"); // keep the token out of history/bookmarks
+const $ = (id) => document.getElementById(id);
+
+async function api(path, body) {
+  const opt = { headers: { "X-Token": token } };
+  if (body !== undefined) {
+    opt.method = "POST";
+    opt.headers["Content-Type"] = "application/json";
+    opt.body = JSON.stringify(body);
+  }
+  const r = await fetch("/api/" + path, opt);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+const gb = (b) => (b / 2 ** 30).toFixed(0) + " GB";
+const labels = {
+  needs_consent: "Not started", paused: "Paused", paused_on_battery: "Paused (battery)",
+  starting: "Starting", syncing: "Syncing", synced: "Helping the network", error: "Problem",
+};
+
+let cfgLoaded = false;
+
+async function refresh() {
+  let s;
+  try { s = await api("status"); } catch (e) {
+    $("pill").textContent = "App closed";
+    $("pill").className = "pill error";
+    return;
+  }
+  const st = s.status;
+  $("pill").textContent = labels[st.state] || st.state;
+  $("pill").className = "pill " + st.state;
+  $("consent").hidden = s.consented;
+  $("dash").hidden = !s.consented;
+
+  if (!s.consented) {
+    const c = await api("config");
+    $("c-datadir").textContent = c.data_dir;
+    $("c-free").textContent = gb(st.free_bytes);
+    $("c-up").textContent = c.up_limit_kbs;
+    $("c-threads").textContent = c.max_threads;
+    return;
+  }
+
+  $("d-msg").textContent = st.message;
+  $("d-free").textContent = gb(st.free_bytes);
+  const i = st.info;
+  if (i) {
+    $("d-height").textContent = i.height.toLocaleString() + (i.target_height > i.height ? " / " + i.target_height.toLocaleString() : "");
+    $("d-peers").textContent = i.incoming_connections_count + " / " + i.outgoing_connections_count;
+    const pct = st.state === "synced" ? 100 : i.target_height ? (100 * i.height) / i.target_height : 0;
+    $("d-bar").style.width = pct.toFixed(1) + "%";
+    $("d-tip").textContent = st.state === "synced" && i.incoming_connections_count === 0
+      ? "Tip: no incoming peers yet. If this stays at 0, your router may block port 18080. Your node still helps, but opening the port helps more."
+      : st.state === "syncing" ? "The first sync can take a day or more depending on your disk and connection. You can keep using your computer." : "";
+  } else {
+    $("d-height").textContent = "–"; $("d-peers").textContent = "–"; $("d-bar").style.width = "0";
+    $("d-tip").textContent = "";
+  }
+  $("btn-toggle").textContent = s.running ? "Pause" : "Start";
+  $("d-args").textContent = "monerod " + s.args.join(" ");
+  $("d-log").textContent = s.log_path;
+
+  if (!cfgLoaded) {
+    cfgLoaded = true;
+    const c = await api("config");
+    const f = $("settings");
+    for (const el of f.elements) {
+      if (!el.name || !(el.name in c)) continue;
+      if (el.type === "checkbox") el.checked = c[el.name]; else el.value = c[el.name];
+    }
+  }
+}
+
+$("btn-consent").onclick = async () => { await api("consent", {}); refresh(); };
+$("btn-toggle").onclick = async () => {
+  const s = await api("status");
+  await api(s.running ? "pause" : "start", {});
+  refresh();
+};
+$("btn-quit").onclick = async () => {
+  if (!confirm("Quit the app? This stops the node until you open the app again.")) return;
+  await api("quit", {});
+};
+$("btn-delete").onclick = async () => {
+  if (!confirm("Delete the downloaded blockchain? You'll need to re-download it to run the node again.")) return;
+  try { await api("delete-data", {}); alert("Deleted."); } catch (e) { alert(e.message); }
+};
+$("settings").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const out = {};
+  for (const el of ev.target.elements) {
+    if (!el.name) continue;
+    out[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+  }
+  try {
+    const c = await api("config", out);
+    $("saved").textContent = "Saved. The node restarts if needed.";
+    for (const el of ev.target.elements) if (el.name && el.name in c && el.type === "number") el.value = c[el.name];
+  } catch (e) { $("saved").textContent = "Error: " + e.message; }
+  setTimeout(() => ($("saved").textContent = ""), 4000);
+};
+
+refresh();
+setInterval(refresh, 3000);

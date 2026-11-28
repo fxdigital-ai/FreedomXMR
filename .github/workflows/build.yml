@@ -1,0 +1,125 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    # Push a tag like v0.1.0 to publish a GitHub Release. Its per-file
+    # download counts are the only adoption metric: the app sends nothing.
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
+      - run: GOOS=windows GOARCH=amd64 go vet ./...
+
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.v.outputs.app }}
+    steps:
+      - id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "app=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+          else echo "app=0.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"; fi
+
+  windows:
+    needs: [test, version]
+    runs-on: windows-latest
+    env:
+      APP_VERSION: ${{ needs.version.outputs.app }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - name: Download and verify monerod
+        run: scripts/fetch-monerod.sh win-x64 desktop/dist | tail -1 >> "$GITHUB_ENV"
+      - name: Build app
+        working-directory: desktop
+        run: |
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
+            -ldflags "-H windowsgui -s -w -X main.version=$APP_VERSION" -o dist/FreedomXMR.exe .
+      # Code signing goes here once a certificate exists (see README).
+      - name: Build MSI
+        working-directory: desktop/installer
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix build Product.wxs -arch x64 -d Version=$APP_VERSION -d BinDir=../dist -d MoneroVersion=$MONERO_V \
+            -o ../dist/FreedomXMR-$APP_VERSION-windows-x64.msi
+      - name: Portable zip
+        working-directory: desktop/dist
+        run: 7z a FreedomXMR-$APP_VERSION-windows-x64-portable.zip FreedomXMR.exe monerod.exe MONERO-LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            desktop/dist/*.msi
+            desktop/dist/*-portable.zip
+
+  macos:
+    needs: [test, version]
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        include:
+          - { goarch: arm64, monero: mac-armv8 }
+          - { goarch: amd64, monero: mac-x64 }
+    env:
+      APP_VERSION: ${{ needs.version.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - run: brew list gnupg >/dev/null 2>&1 || brew install gnupg
+      - name: Download and verify monerod
+        run: scripts/fetch-monerod.sh ${{ matrix.monero }} bin-${{ matrix.goarch }} | tail -1 >> "$GITHUB_ENV"
+      - name: Build .app and .dmg
+        run: desktop/macos/build-app.sh "$APP_VERSION" ${{ matrix.goarch }} bin-${{ matrix.goarch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.goarch }}
+          path: desktop/dist/*.dmg
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --title "FreedomXMR ${GITHUB_REF_NAME#v}" \
+            --notes "Run a pruned Monero node on Windows or macOS with one click. No mining, no telemetry. Check your download against SHA256SUMS.txt." \
+            *

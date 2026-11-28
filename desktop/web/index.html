@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreedomXMR</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>FreedomXMR</h1>
+  <span id="pill" class="pill">…</span>
+</header>
+
+<main>
+  <!-- First run: plain-language consent. Nothing runs until the button is pressed. -->
+  <section id="consent" hidden>
+    <h2>Help the Monero network from this computer</h2>
+    <p>This app runs a <b>Monero node</b>: a copy of the Monero blockchain that checks transactions and shares blocks with other people. More independent nodes make Monero harder to censor or attack.</p>
+    <h3>What it will do</h3>
+    <ul>
+      <li>Download and store the blockchain, about <b>100 GB</b> in pruned mode (about 250 GB for a full copy) in <code id="c-datadir"></code>. You have <b id="c-free"></b> free.</li>
+      <li>Use your internet connection. The first sync downloads the whole chain; after that, uploads are capped at <b id="c-up"></b> KB/s by default.</li>
+      <li>Use up to <b id="c-threads"></b> CPU threads at low priority, so your computer stays responsive. It pauses on battery by default.</li>
+      <li>Accept incoming connections from other nodes on port 18080, if your router allows it (UPnP). You can turn this off.</li>
+    </ul>
+    <h3>What it will never do</h3>
+    <ul>
+      <li>It does <b>not mine</b> and does not use your computer to earn money for anyone.</li>
+      <li>It does not hold or touch any wallet or coins.</li>
+      <li>It does not run hidden. The orange tray icon is shown whenever the node runs, and <b>Quit</b> stops everything.</li>
+    </ul>
+    <p class="muted">Running a node means other nodes can see your IP address is running Monero, just like running any Bitcoin or Monero node. If that matters for you, turn off incoming connections or use a VPN.</p>
+    <button id="btn-consent" class="primary">I understand, start the node</button>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="grid">
+      <div class="card"><div class="k">Status</div><div class="v" id="d-msg">…</div></div>
+      <div class="card"><div class="k">Block height</div><div class="v" id="d-height">–</div></div>
+      <div class="card"><div class="k">Peers (in / out)</div><div class="v" id="d-peers">–</div></div>
+      <div class="card"><div class="k">Free disk</div><div class="v" id="d-free">–</div></div>
+    </div>
+    <div class="bar"><div id="d-bar"></div></div>
+    <p id="d-tip" class="muted"></p>
+    <div class="row">
+      <button id="btn-toggle" class="primary">Pause</button>
+      <button id="btn-quit">Quit app</button>
+    </div>
+
+    <h2>Settings</h2>
+    <form id="settings">
+      <label><input type="checkbox" name="prune"> Pruned mode (stores about 1/3 of the chain; still fully verifies)</label>
+      <label><input type="checkbox" name="allow_incoming"> Allow incoming connections (UPnP on port 18080)</label>
+      <label><input type="checkbox" name="pause_on_battery"> Pause while on battery</label>
+      <label><input type="checkbox" name="start_with_windows"> Start when I log in (in the tray or menu bar, without opening this page)</label>
+      <label><input type="checkbox" name="public_rpc"> Advanced: offer a public restricted RPC on port 18089 so light wallets can use this node. Uses more bandwidth and needs port forwarding.</label>
+      <div class="nums">
+        <label>CPU threads <input type="number" name="max_threads" min="1"></label>
+        <label>Upload limit KB/s <input type="number" name="up_limit_kbs" min="64"></label>
+        <label>Download limit KB/s <input type="number" name="down_limit_kbs" min="256"></label>
+        <label>Max incoming peers <input type="number" name="in_peers" min="0"></label>
+        <label>Outgoing peers <input type="number" name="out_peers" min="4"></label>
+      </div>
+      <label>Blockchain folder <input type="text" name="data_dir" class="wide"></label>
+      <button type="submit" class="primary">Save settings</button> <span id="saved" class="muted"></span>
+    </form>
+
+    <h2>Transparency</h2>
+    <p class="muted">Exact command this app runs (bundled <code>monerod.exe</code> from getmonero.org, signature checked at build time):</p>
+    <pre id="d-args"></pre>
+    <p class="muted">Node log: <code id="d-log"></code></p>
+
+    <h2>Remove</h2>
+    <p class="muted">Uninstall like any other app (Windows: Settings → Apps; macOS: drag FreedomXMR to the Trash). The blockchain is kept so a reinstall doesn't re-download it; delete it here first if you want the space back.</p>
+    <button id="btn-delete" class="danger">Delete blockchain data</button>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

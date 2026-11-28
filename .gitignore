@@ -1,0 +1,7 @@
+desktop/dist/
+bin-*/
+dl/
+*.msi
+*.zip
+*.dmg
+.DS_Store
