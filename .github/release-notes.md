@@ -26,4 +26,4 @@ This is the first release. The automated build and tests pass on Windows and mac
 - The official Monero `monerod` and Tor `tor`. Both are downloaded from their projects and their signatures are checked during the public build.
 - Phone wallet pairing (off by default): a QR code for your home network, and a private Tor address for when you're away.
 
-Check your download against `SHA256SUMS.txt` below.
+Check your download against `SHA256SUMS.txt` below. See [VERIFY.md](https://github.com/fxdigital-ai/FreedomXMR/blob/main/VERIFY.md) for signatures, build provenance and reproducible builds.

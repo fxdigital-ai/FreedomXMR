@@ -47,6 +47,7 @@ jobs:
     runs-on: windows-latest
     env:
       APP_VERSION: ${{ needs.version.outputs.app }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
     defaults:
       run:
         shell: bash
@@ -68,15 +69,56 @@ jobs:
       - name: Build app
         working-directory: desktop
         run: |
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
-            -ldflags "-H windowsgui -s -w -X main.version=$APP_VERSION" -o dist/FreedomXMR.exe .
-      # Code signing goes here once a certificate exists (see README).
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false \
+            -ldflags "-H windowsgui -s -w -buildid= -X main.version=$APP_VERSION" -o dist/FreedomXMR.exe .
+          # Reproducible-build record, taken before signing. See VERIFY.md.
+          {
+            echo "FreedomXMR $APP_VERSION Windows app (FreedomXMR.exe), before code signing"
+            echo "commit: $GITHUB_SHA"
+            echo "go: $(go env GOVERSION)"
+            echo "sha256: $(sha256sum dist/FreedomXMR.exe | cut -d' ' -f1)"
+          } > dist/FreedomXMR-$APP_VERSION-windows-x64-reproducible.txt
+          cat dist/FreedomXMR-$APP_VERSION-windows-x64-reproducible.txt
+      # Azure Trusted Signing. Skipped (unsigned build) until the AZURE_*
+      # secrets exist. Signs our app and the bundled monerod/tor executables.
+      - name: Sign executables
+        if: env.AZURE_CLIENT_ID != ''
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}\desktop\dist\FreedomXMR.exe
+            ${{ github.workspace }}\desktop\dist\monerod.exe
+            ${{ github.workspace }}\desktop\dist\tor\tor.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       - name: Build MSI
         working-directory: desktop/installer
         run: |
           dotnet tool install --global wix --version 5.0.2
           wix build Product.wxs -arch x64 -d Version=$APP_VERSION -d BinDir=../dist -d MoneroVersion=$MONERO_V -d TorVersion=$TOR_V \
             -o ../dist/FreedomXMR-$APP_VERSION-windows-x64.msi
+      - name: Sign MSI
+        if: env.AZURE_CLIENT_ID != ''
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\desktop\dist
+          files-folder-filter: msi
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       - name: Portable zip
         working-directory: desktop/dist
         run: 7z a FreedomXMR-$APP_VERSION-windows-x64-portable.zip FreedomXMR.exe monerod.exe tor MONERO-LICENSE.txt TOR-LICENSE.txt
@@ -86,6 +128,7 @@ jobs:
           path: |
             desktop/dist/*.msi
             desktop/dist/*-portable.zip
+            desktop/dist/*-reproducible.txt
 
   macos:
     needs: [test, version]
@@ -110,7 +153,14 @@ jobs:
         run: |
           scripts/fetch-tor.sh ${{ matrix.tor }} bin-${{ matrix.goarch }} | tail -1 >> "$GITHUB_ENV"
           ls -la bin-${{ matrix.goarch }}/tor
-      - name: Build .app and .dmg
+      - name: Build, sign and notarize .app and .dmg
+        env:
+          APPLE_DEVELOPER_ID_CERT_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_CERT_P12_BASE64 }}
+          APPLE_DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          APPLE_NOTARY_KEY_P8_BASE64: ${{ secrets.APPLE_NOTARY_KEY_P8_BASE64 }}
         run: desktop/macos/build-app.sh "$APP_VERSION" ${{ matrix.goarch }} bin-${{ matrix.goarch }}
       - uses: actions/upload-artifact@v4
         with:
@@ -123,18 +173,28 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write     # Sigstore signing for the attestations below
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
-      - name: Publish GitHub Release
+      - name: Checksums
+        run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # Signed build provenance (Sigstore, via GitHub) for every file,
+      # including SHA256SUMS.txt. Anyone can check that a download was built
+      # by this repo's workflow from a specific commit:
+      #   gh attestation verify FILE --repo fxdigital-ai/FreedomXMR
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/*
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           VER: ${{ needs.version.outputs.app }}
         run: |
-          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           # Versions below 1.0 are published as pre-releases (beta).
           pre=""; [[ "$VER" == 0.* || "$VER" == *-* ]] && pre="--prerelease"
           notes=.github/release-notes.md; [ -f "$notes" ] || notes=/dev/null

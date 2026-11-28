@@ -28,5 +28,7 @@ for every PR so reviewers can try them.
 
 ## Releasing
 
-Push a tag like `v0.1.0`. CI builds everything and publishes a GitHub Release
-with `SHA256SUMS.txt`.
+Set the version in `VERSION`, merge to `main`, then push `main` to the
+`release` branch (or push a tag like `v0.2.0`). CI builds, signs (see
+[SIGNING.md](SIGNING.md)), attests and publishes a GitHub Release with
+`SHA256SUMS.txt`. Versions below 1.0 are marked as pre-releases.

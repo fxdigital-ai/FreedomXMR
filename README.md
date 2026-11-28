@@ -31,7 +31,8 @@ Get the latest installer from [Releases](../../releases):
 | macOS 11+ on Apple silicon (M1 and later) | `FreedomXMR-x.y.z-macos-arm64.dmg` |
 | macOS 11+ on Intel | `FreedomXMR-x.y.z-macos-amd64.dmg` |
 
-Check your download against `SHA256SUMS.txt` in the same release.
+Check your download against `SHA256SUMS.txt` in the same release, or follow
+[VERIFY.md](VERIFY.md) to check signatures, build provenance and reproducible builds.
 
 **First launch on unsigned builds.** Until the builds are code-signed, Windows
 shows "Windows protected your PC" (click *More info* → *Run anyway*), and macOS
