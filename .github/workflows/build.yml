@@ -2,9 +2,10 @@ name: Build
 
 on:
   push:
-    branches: [main]
-    # Push a tag like v0.1.0 to publish a GitHub Release. Its per-file
-    # download counts are the only adoption metric: the app sends nothing.
+    # Publishing: push to the `release` branch (version from VERSION) or push
+    # a tag like v0.1.0. Release download counts are the only adoption
+    # metric: the app sends nothing.
+    branches: [main, release]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -34,10 +35,12 @@ jobs:
     outputs:
       app: ${{ steps.v.outputs.app }}
     steps:
+      - uses: actions/checkout@v4
       - id: v
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "app=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
-          else echo "app=0.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"; fi
+          elif [[ "$GITHUB_REF" == refs/heads/release ]]; then echo "app=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+          else echo "app=$(tr -d '[:space:]' < VERSION)-dev.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"; fi
 
   windows:
     needs: [test, version]
@@ -115,12 +118,13 @@ jobs:
           path: desktop/dist/*.dmg
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos]
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release'
+    needs: [windows, macos, version]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -128,9 +132,11 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          VER: ${{ needs.version.outputs.app }}
         run: |
-          cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "FreedomXMR ${GITHUB_REF_NAME#v}" \
-            --notes "Run a pruned Monero node on Windows or macOS with one click. No mining, no telemetry. Check your download against SHA256SUMS.txt." \
-            *
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # Versions below 1.0 are published as pre-releases (beta).
+          pre=""; [[ "$VER" == 0.* || "$VER" == *-* ]] && pre="--prerelease"
+          notes=.github/release-notes.md; [ -f "$notes" ] || notes=/dev/null
+          gh release create "v$VER" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" $pre \
+            --title "FreedomXMR $VER" --notes-file "$notes" out/*
