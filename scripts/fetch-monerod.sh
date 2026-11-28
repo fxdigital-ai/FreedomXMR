@@ -20,7 +20,8 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cd "$WORK"
 export GNUPGHOME="$WORK/gnupg"
-mkdir -m 700 "$GNUPGHOME"
+mkdir -p "$GNUPGHOME"
+chmod 700 "$GNUPGHOME" 2>/dev/null || true  # mkdir -m fails on Windows Git Bash
 
 curl -fsSL -o hashes.txt https://www.getmonero.org/downloads/hashes.txt
 curl -fsSL -o binaryfate.asc https://raw.githubusercontent.com/monero-project/monero/master/utils/gpg_keys/binaryfate.asc
