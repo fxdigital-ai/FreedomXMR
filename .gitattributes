@@ -1,0 +1,5 @@
+# LF everywhere, on every OS. The dashboard files are embedded in the binary,
+# so CRLF checkouts on Windows would break reproducible builds.
+* text=auto eol=lf
+*.ico binary
+*.png binary
