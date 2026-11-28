@@ -125,12 +125,18 @@ func monerodArgs(c Config, logPath string) []string {
 	} else {
 		a = append(a, "--igd", "enabled")
 	}
-	if c.PublicRPC || c.PairPhones {
-		// Restricted (wallet-only) RPC. Never the unrestricted one above.
+	// Restricted (wallet-only) RPC. Never the unrestricted one above.
+	switch {
+	case c.PublicRPC || c.PairPhones:
 		a = append(a,
 			"--rpc-restricted-bind-ip", "0.0.0.0",
 			"--rpc-restricted-bind-port", strconv.Itoa(walletRPCPort),
 			"--confirm-external-bind",
+		)
+	case c.PairAway: // only tor on this computer connects to it
+		a = append(a,
+			"--rpc-restricted-bind-ip", "127.0.0.1",
+			"--rpc-restricted-bind-port", strconv.Itoa(walletRPCPort),
 		)
 	}
 	if c.PublicRPC {
@@ -163,7 +169,7 @@ func (n *Node) start(c Config) error {
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	afterStart(cmd) // tie to a job object so it dies with us
+	afterStart(cmd, "monerod") // tie to a job object so it dies with us
 	exited := make(chan struct{})
 	go func() {
 		err := cmd.Wait()

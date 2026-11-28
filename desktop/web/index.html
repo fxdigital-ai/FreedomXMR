@@ -28,7 +28,7 @@
     <ul>
       <li>It does <b>not mine</b> and does not use your computer to earn money for anyone.</li>
       <li>It does not hold or touch any wallet or coins.</li>
-      <li>It never opens the node's control interface (RPC) to the internet. An optional, read-only public RPC for light wallets stays off unless you turn it on.</li>
+      <li>It never opens the node's control interface (RPC) to anyone. Wallet access for your own phone, which is read-only, stays off unless you turn it on.</li>
       <li>It does not run hidden. The orange icon in the tray (Windows) or menu bar (macOS) is shown whenever the node runs, and <b>Quit</b> stops everything.</li>
     </ul>
     <p class="muted">Running a node means other nodes can see your IP address is running Monero, just like running any Bitcoin or Monero node. If that matters for you, turn off incoming connections or use a VPN.</p>
@@ -62,6 +62,15 @@
       <p class="muted"><b>What this opens:</b> the node's read-only wallet interface (restricted RPC) on port 18089, only to devices on your network. It cannot control the node or your computer, it is not advertised, and it is never opened on your router. If your computer asks whether to allow incoming connections for monerod, allow it on private (home) networks only. Turn this off on shared or public Wi-Fi.</p>
     </div>
 
+    <label><input type="checkbox" id="away-toggle"> Let my phone wallet use this node when I'm away from home (private Tor address)</label>
+    <div id="away-box" hidden>
+      <p id="away-status" class="muted"></p>
+      <div id="away-list"></div>
+      <p class="muted">Add this <code>.onion</code> address as a custom node in a wallet that supports Tor (for example Cake Wallet with its built-in Tor turned on, Monerujo with Orbot, Stack Wallet, Feather, or FreedomX). It works from anywhere, on any network.</p>
+      <p class="muted"><b>What this opens:</b> the same read-only wallet interface, reachable only through Tor at this address. Nothing is opened on your router and your home IP address is never revealed to your phone's network or anyone else. Treat the address like a password: anyone who has it can use your node to sync a wallet (they can't control the node or see your wallets). If it leaks, make a new one.</p>
+      <button id="btn-new-onion" type="button">Make a new address (old one stops working)</button>
+    </div>
+
     <h2>Settings</h2>
     <form id="settings">
       <label><input type="checkbox" name="prune"> Pruned mode (stores about 1/3 of the chain; still fully verifies)</label>
@@ -69,6 +78,7 @@
       <label><input type="checkbox" name="pause_on_battery"> Pause while on battery</label>
       <label><input type="checkbox" name="start_with_windows"> Start when I log in (in the tray or menu bar, without opening this page)</label>
       <input type="hidden" name="pair_phones">
+      <input type="hidden" name="pair_away">
       <label><input type="checkbox" name="public_rpc"> Advanced: offer a public restricted RPC on port 18089 so light wallets can use this node. Uses more bandwidth and needs port forwarding.</label>
       <div class="nums">
         <label>CPU threads <input type="number" name="max_threads" min="1"></label>

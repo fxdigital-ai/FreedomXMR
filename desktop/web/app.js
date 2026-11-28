@@ -61,6 +61,7 @@ async function refresh() {
     $("d-tip").textContent = "";
   }
   $("btn-toggle").textContent = s.running ? "Pause" : "Start";
+  if (cfgLoaded) refreshPair();
   $("d-args").textContent = "monerod " + s.args.join(" ");
   $("d-log").textContent = s.log_path;
 
@@ -76,18 +77,13 @@ async function refresh() {
   }
 }
 
-async function refreshPair() {
-  const p = await api("pair");
-  $("pair-toggle").checked = p.enabled;
-  $("pair-box").hidden = !p.enabled;
-  $("pair-none").hidden = p.addresses && p.addresses.length > 0;
-  const list = $("pair-list");
+function showAddrs(list, addrs) {
   list.replaceChildren();
-  for (const a of p.addresses || []) {
+  for (const a of addrs) {
     const d = document.createElement("div");
     d.className = "pair";
     const img = document.createElement("img");
-    img.src = a.qr; img.alt = "QR code for " + a.address; img.width = 180; img.height = 180;
+    img.src = a.qr; img.alt = "QR code for " + a.address; img.width = 200; img.height = 200;
     const code = document.createElement("code");
     code.textContent = a.address;
     d.append(img, code);
@@ -95,11 +91,34 @@ async function refreshPair() {
   }
 }
 
-$("pair-toggle").onchange = async (ev) => {
+let lastPair = "";
+async function refreshPair() {
+  const p = await api("pair");
+  const key = JSON.stringify(p);
+  if (key === lastPair) return; // don't redraw QR codes every few seconds
+  lastPair = key;
+  $("pair-toggle").checked = p.enabled;
+  $("pair-box").hidden = !p.enabled;
+  $("pair-none").hidden = p.addresses && p.addresses.length > 0;
+  showAddrs($("pair-list"), p.addresses || []);
+  $("away-toggle").checked = p.away_enabled;
+  $("away-box").hidden = !p.away_enabled;
+  $("away-status").textContent = p.onion ? "" : (p.away_status || "Connecting to Tor…") + " The first time can take a minute.";
+  showAddrs($("away-list"), p.onion ? [p.onion] : []);
+}
+
+async function setPairing(field, on) {
   const c = await api("config");
-  c.pair_phones = ev.target.checked;
+  c[field] = on;
   await api("config", c);
-  $("settings").elements["pair_phones"].value = String(c.pair_phones);
+  $("settings").elements[field].value = String(on);
+  refreshPair();
+}
+$("pair-toggle").onchange = (ev) => setPairing("pair_phones", ev.target.checked);
+$("away-toggle").onchange = (ev) => setPairing("pair_away", ev.target.checked);
+$("btn-new-onion").onclick = async () => {
+  if (!confirm("Make a new private address? Wallets using the old address will stop connecting until you add the new one.")) return;
+  await api("pair/new-address", {});
   refreshPair();
 };
 

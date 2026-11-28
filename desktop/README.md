@@ -76,6 +76,8 @@ config.go            settings JSON in the app data folder
 platform_windows.go  job object, priority, disk, battery, Run key, mutex
 platform_unix.go     macOS/Linux: process group, nice, PID file, flock, disk
 platform_darwin.go   macOS: battery (pmset), LaunchAgent, open, dialogs
+pair.go              phone wallet pairing on the home network (QR codes)
+tor.go               private Tor address for phone wallets away from home
 platform_linux.go    Linux: used for development and CI tests only
 installer/Product.wxs  WiX v5 per-user MSI
 macos/               Info.plist and build-app.sh (.app + .dmg)
@@ -102,9 +104,12 @@ validate everything and serve most data; a full-node toggle is in settings.
 verification happens once in CI instead of on every user's machine. Cost: the
 MSI is ~40–50 MB and we re-release when Monero updates (re-run the build).
 
-**Tor / I2P.** Not in v1. Useful inbound support over anonymity networks needs a
-bundled Tor with a hidden service, which roughly doubles complexity and AV risk.
-Candidate for v2, along with letting the FreedomX wallet use this node.
+**Tor.** Tor is bundled for one job only: a private onion service that lets
+the user's own phone wallet reach the node's restricted RPC from anywhere
+(off by default; see `tor.go`). tor is started with `__OwningControllerProcess`
+so it exits if the app dies, and `SocksPort 0` so it is not a proxy for
+anything else. Relaying Monero P2P traffic over Tor/I2P (`--anonymous-inbound`)
+is a candidate for a later version.
 
 **Code signing.** On macOS, builds are ad-hoc signed only. For a smooth
 first launch they need an Apple Developer ID ($99/year) plus notarization;

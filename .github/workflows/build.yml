@@ -55,6 +55,13 @@ jobs:
           cache-dependency-path: desktop/go.sum
       - name: Download and verify monerod
         run: scripts/fetch-monerod.sh win-x64 desktop/dist | tail -1 >> "$GITHUB_ENV"
+      - name: Download and verify tor
+        run: |
+          scripts/fetch-tor.sh windows-x86_64 desktop/dist | tail -1 >> "$GITHUB_ENV"
+          ls -la desktop/dist/tor
+          # The MSI ships tor.exe alone; fail loudly if the bundle ever needs DLLs.
+          [ "$(ls desktop/dist/tor | wc -l)" -eq 1 ] || { echo "tor bundle has extra files; add them to Product.wxs"; exit 1; }
+          desktop/dist/tor/tor.exe --version
       - name: Build app
         working-directory: desktop
         run: |
@@ -65,11 +72,11 @@ jobs:
         working-directory: desktop/installer
         run: |
           dotnet tool install --global wix --version 5.0.2
-          wix build Product.wxs -arch x64 -d Version=$APP_VERSION -d BinDir=../dist -d MoneroVersion=$MONERO_V \
+          wix build Product.wxs -arch x64 -d Version=$APP_VERSION -d BinDir=../dist -d MoneroVersion=$MONERO_V -d TorVersion=$TOR_V \
             -o ../dist/FreedomXMR-$APP_VERSION-windows-x64.msi
       - name: Portable zip
         working-directory: desktop/dist
-        run: 7z a FreedomXMR-$APP_VERSION-windows-x64-portable.zip FreedomXMR.exe monerod.exe MONERO-LICENSE.txt
+        run: 7z a FreedomXMR-$APP_VERSION-windows-x64-portable.zip FreedomXMR.exe monerod.exe tor MONERO-LICENSE.txt TOR-LICENSE.txt
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -83,8 +90,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - { goarch: arm64, monero: mac-armv8 }
-          - { goarch: amd64, monero: mac-x64 }
+          - { goarch: arm64, monero: mac-armv8, tor: macos-aarch64 }
+          - { goarch: amd64, monero: mac-x64, tor: macos-x86_64 }
     env:
       APP_VERSION: ${{ needs.version.outputs.app }}
     steps:
@@ -96,6 +103,10 @@ jobs:
       - run: brew list gnupg >/dev/null 2>&1 || brew install gnupg
       - name: Download and verify monerod
         run: scripts/fetch-monerod.sh ${{ matrix.monero }} bin-${{ matrix.goarch }} | tail -1 >> "$GITHUB_ENV"
+      - name: Download and verify tor
+        run: |
+          scripts/fetch-tor.sh ${{ matrix.tor }} bin-${{ matrix.goarch }} | tail -1 >> "$GITHUB_ENV"
+          ls -la bin-${{ matrix.goarch }}/tor
       - name: Build .app and .dmg
         run: desktop/macos/build-app.sh "$APP_VERSION" ${{ matrix.goarch }} bin-${{ matrix.goarch }}
       - uses: actions/upload-artifact@v4

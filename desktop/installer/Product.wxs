@@ -20,7 +20,9 @@
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
-        <Directory Id="INSTALLFOLDER" Name="FreedomXMR" />
+        <Directory Id="INSTALLFOLDER" Name="FreedomXMR">
+          <Directory Id="TORFOLDER" Name="tor" />
+        </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
@@ -38,8 +40,14 @@
         <File Id="MonerodExe" Source="$(var.BinDir)\monerod.exe" />
         <RegistryValue Root="HKCU" Key="Software\FreedomXMR" Name="monerod" Type="string" Value="$(var.MoneroVersion)" KeyPath="yes" />
       </Component>
+      <Component Id="Tor" Directory="TORFOLDER" Guid="5b0c7e0e-3f7a-4d0b-9a55-1f0f6c2b8e41">
+        <File Id="TorExe" Source="$(var.BinDir)\tor\tor.exe" />
+        <RegistryValue Root="HKCU" Key="Software\FreedomXMR" Name="tor" Type="string" Value="$(var.TorVersion)" KeyPath="yes" />
+        <RemoveFolder Id="RemoveTorFolder" On="uninstall" />
+      </Component>
       <Component Id="Licenses" Guid="1662403c-1c55-413f-b6ab-f5ddb20f0160">
         <File Id="MoneroLicense" Source="$(var.BinDir)\MONERO-LICENSE.txt" />
+        <File Id="TorLicense" Source="$(var.BinDir)\TOR-LICENSE.txt" />
         <RegistryValue Root="HKCU" Key="Software\FreedomXMR" Name="licenses" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Guid="3da1d8c7-2b2a-483a-b0fe-e51d816d6b42">

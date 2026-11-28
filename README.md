@@ -63,10 +63,15 @@ use this node"** in the dashboard and FreedomXMR shows your node's address
 Wallet, Monerujo, Stack Wallet, Feather, FreedomX or any Monero wallet, and
 your phone syncs and sends through a node you run instead of a stranger's.
 
-It is off by default. It opens only Monero's read-only wallet interface
-(restricted RPC), only to your home network, never on your router, and the
-node is not advertised. Using it away from home over a private Tor address is
-planned next.
+Away from home, turn on **"when I'm away from home"** and FreedomXMR starts
+a bundled, signature-checked Tor and gives your node a private `.onion`
+address with its own QR code. Wallets with Tor support (Cake Wallet, Monerujo
+with Orbot, Stack Wallet, Feather, FreedomX) then use your node from anywhere,
+without opening anything on your router and without revealing your home IP.
+
+Both are off by default. They open only Monero's read-only wallet interface
+(restricted RPC), never the node's control interface, and the node is not
+advertised. You can make a new onion address at any time if the old one leaks.
 
 ## Safe defaults
 
@@ -77,6 +82,7 @@ planned next.
 | Upload / download cap | 1 MB/s / 8 MB/s |
 | Accept incoming peers (UPnP, port 18080) | your choice on the first screen (ticked) |
 | Phone wallets on your home network (port 18089) | off |
+| Phone wallets away from home (private Tor address) | off |
 | Public RPC for anyone's light wallet (port 18089) | off |
 | Pause on battery | on |
 | Start when you log in | your choice on the first screen (ticked, since a node helps most when it is online) |
@@ -101,6 +107,7 @@ desktop/web/             dashboard page (embedded in the binary)
 desktop/installer/       Windows MSI (WiX 5)
 desktop/macos/           macOS .app bundle and .dmg script
 scripts/fetch-monerod.sh download + verify official monerod
+scripts/fetch-tor.sh     download + verify official tor (Tor Expert Bundle)
 MONERO_VERSION           "latest", or a pinned Monero version
 ```
 
@@ -114,10 +121,12 @@ You need Go (see `desktop/go.mod`), `gpg`, and `curl`.
 ```sh
 # Windows (from Git Bash)
 scripts/fetch-monerod.sh win-x64 desktop/dist
+scripts/fetch-tor.sh windows-x86_64 desktop/dist
 cd desktop && GOOS=windows go build -ldflags "-H windowsgui" -o dist/FreedomXMR.exe .
 
 # macOS (Xcode command line tools needed for the menu bar)
 scripts/fetch-monerod.sh mac-armv8 bin-arm64
+scripts/fetch-tor.sh macos-aarch64 bin-arm64
 desktop/macos/build-app.sh 0.0.0-dev arm64 bin-arm64
 ```
 
@@ -138,8 +147,9 @@ Please report security problems privately as described in
 
 FreedomXMR is released under the [BSD 3-Clause License](LICENSE), the same
 license as Monero. Installers bundle the official `monerod`, which is
-BSD-3-Clause licensed by The Monero Project; its license ships as
-`MONERO-LICENSE.txt`.
+BSD-3-Clause licensed by The Monero Project, and the official `tor` from the
+Tor Project (BSD-3-Clause). Their licenses ship as `MONERO-LICENSE.txt` and
+`TOR-LICENSE.txt`.
 
 FreedomXMR is an independent project and is not affiliated with The Monero
 Project.

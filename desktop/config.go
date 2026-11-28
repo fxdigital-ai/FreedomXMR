@@ -27,6 +27,7 @@ type Config struct {
 	AllowIncoming  bool `json:"allow_incoming"`   // UPnP port mapping for 18080
 	PublicRPC      bool `json:"public_rpc"`       // restricted RPC on 18089, advertised
 	PairPhones     bool `json:"pair_phones"`      // restricted RPC on 18089, home network only, not advertised
+	PairAway       bool `json:"pair_away"`        // same restricted RPC through a private Tor onion address
 	PauseOnBattery bool `json:"pause_on_battery"` // laptops
 	StartWithOS    bool `json:"start_with_windows"`
 

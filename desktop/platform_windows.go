@@ -40,7 +40,7 @@ func configureChild(cmd *exec.Cmd) {
 	}
 }
 
-func afterStart(cmd *exec.Cmd) {
+func afterStart(cmd *exec.Cmd, name string) {
 	if job == 0 || cmd.Process == nil {
 		return
 	}

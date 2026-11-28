@@ -80,6 +80,10 @@ type pairInfo struct {
 	Enabled   bool       `json:"enabled"`
 	Running   bool       `json:"running"`
 	Addresses []pairAddr `json:"addresses"`
+
+	AwayEnabled bool      `json:"away_enabled"`
+	AwayStatus  string    `json:"away_status"`
+	Onion       *pairAddr `json:"onion,omitempty"`
 }
 
 type pairAddr struct {
@@ -101,5 +105,32 @@ func (u *UI) getPair(w http.ResponseWriter, r *http.Request) {
 			info.Addresses = append(info.Addresses, pairAddr{Address: a, QR: q})
 		}
 	}
+	info.AwayEnabled = c.PairAway
+	if c.PairAway && u.tor != nil {
+		info.AwayStatus = u.tor.Message()
+		if !info.Running {
+			info.AwayStatus = "Starts when the node is running"
+		}
+		if a := u.tor.Onion(); a != "" && u.tor.running() {
+			q, err := qrDataURL(a)
+			if err != nil {
+				http.Error(w, fmt.Sprint("qr: ", err), http.StatusInternalServerError)
+				return
+			}
+			info.Onion = &pairAddr{Address: a, QR: q}
+		}
+	}
 	writeJSON(w, info)
+}
+
+func (u *UI) postNewOnion(w http.ResponseWriter, r *http.Request) {
+	if u.tor == nil {
+		http.Error(w, "tor not available", http.StatusServiceUnavailable)
+		return
+	}
+	if err := u.tor.ForgetAddress(); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
 }

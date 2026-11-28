@@ -12,7 +12,8 @@ rm -rf "$OUT" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 (cd "$SRC" && CGO_ENABLED=1 GOOS=darwin GOARCH="$ARCH" go build -trimpath \
   -ldflags "-s -w -X main.version=$VER" -o "$APP/Contents/MacOS/FreedomXMR" .)
 cp "$BIN/monerod" "$APP/Contents/MacOS/monerod"
-cp "$BIN/MONERO-LICENSE.txt" "$APP/Contents/Resources/"
+cp -R "$BIN/tor" "$APP/Contents/MacOS/tor"
+cp "$BIN/MONERO-LICENSE.txt" "$BIN/TOR-LICENSE.txt" "$APP/Contents/Resources/"
 sed "s/__VERSION__/$VER/g" "$HERE/Info.plist" > "$APP/Contents/Info.plist"
 
 # App icon from the tray icon (best effort).
@@ -27,6 +28,12 @@ fi
 # Code signing + notarization go here once a Developer ID exists (see README).
 # Without them, users right-click → Open the first time.
 codesign --force --deep --sign - "$APP"   # ad-hoc, needed to run on Apple silicon
+
+# Smoke test: the bundled tor must load its libraries from inside the app.
+# (The Intel build is checked under Rosetta on Apple silicon runners.)
+if [ "$ARCH" = arm64 ] || arch -x86_64 /usr/bin/true 2>/dev/null; then
+  "$APP/Contents/MacOS/tor/tor" --version
+fi
 
 ln -s /Applications "$OUT/Applications"
 hdiutil create -volname "FreedomXMR" -srcfolder "$OUT" -ov -format UDZO \

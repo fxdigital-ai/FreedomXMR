@@ -29,6 +29,7 @@ type UI struct {
 	addr  string
 	quit  func()
 	srv   *http.Server
+	tor   *Tor // set by main; nil in tests
 }
 
 func newUI(node *Node, store *Store, quit func()) (*UI, error) {
@@ -49,6 +50,7 @@ func newUI(node *Node, store *Store, quit func()) (*UI, error) {
 	mux.HandleFunc("POST /api/config", u.auth(u.postConfig))
 	mux.HandleFunc("POST /api/consent", u.auth(u.postConsent))
 	mux.HandleFunc("GET /api/pair", u.auth(u.getPair))
+	mux.HandleFunc("POST /api/pair/new-address", u.auth(u.postNewOnion))
 	mux.HandleFunc("POST /api/start", u.auth(u.setRunning(true)))
 	mux.HandleFunc("POST /api/pause", u.auth(u.setRunning(false)))
 	mux.HandleFunc("POST /api/delete-data", u.auth(u.deleteData))

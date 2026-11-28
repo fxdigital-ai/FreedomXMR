@@ -66,6 +66,8 @@ func main() {
 		showError("Cannot start dashboard: " + err.Error())
 		return
 	}
+	tor := newTor(torBinary(), base)
+	ui.tor = tor
 
 	onReady := func() {
 		systray.SetIcon(iconPaused)
@@ -112,6 +114,8 @@ func main() {
 
 		wg.Add(1)
 		go func() { defer wg.Done(); node.Run(ctx) }()
+		wg.Add(1)
+		go func() { defer wg.Done(); tor.Run(ctx, store, node) }()
 
 		if !*background || !store.Get().Consented {
 			openBrowser(ui.URL())
