@@ -55,6 +55,19 @@ says the app is from an unidentified developer (right-click the app → *Open*).
    **exact `monerod` command line** it runs.
 4. Quit the app and the node stops. There is no hidden background service.
 
+## Use your own node from your phone wallet
+
+Most Monero wallets are on phones. Turn on **"Let wallets on my home network
+use this node"** in the dashboard and FreedomXMR shows your node's address
+(like `192.168.1.20:18089`) with a QR code. Add it as a custom node in Cake
+Wallet, Monerujo, Stack Wallet, Feather, FreedomX or any Monero wallet, and
+your phone syncs and sends through a node you run instead of a stranger's.
+
+It is off by default. It opens only Monero's read-only wallet interface
+(restricted RPC), only to your home network, never on your router, and the
+node is not advertised. Using it away from home over a private Tor address is
+planned next.
+
 ## Safe defaults
 
 | Setting | Default |
@@ -63,7 +76,8 @@ says the app is from an unidentified developer (right-click the app → *Open*).
 | CPU threads | a quarter of your cores, at low priority |
 | Upload / download cap | 1 MB/s / 8 MB/s |
 | Accept incoming peers (UPnP, port 18080) | your choice on the first screen (ticked) |
-| Public RPC for light wallets (port 18089) | off |
+| Phone wallets on your home network (port 18089) | off |
+| Public RPC for anyone's light wallet (port 18089) | off |
 | Pause on battery | on |
 | Start when you log in | your choice on the first screen (ticked, since a node helps most when it is online) |
 | Mining | not included |

@@ -125,13 +125,16 @@ func monerodArgs(c Config, logPath string) []string {
 	} else {
 		a = append(a, "--igd", "enabled")
 	}
-	if c.PublicRPC {
+	if c.PublicRPC || c.PairPhones {
+		// Restricted (wallet-only) RPC. Never the unrestricted one above.
 		a = append(a,
 			"--rpc-restricted-bind-ip", "0.0.0.0",
-			"--rpc-restricted-bind-port", "18089",
-			"--public-node",
+			"--rpc-restricted-bind-port", strconv.Itoa(walletRPCPort),
 			"--confirm-external-bind",
 		)
+	}
+	if c.PublicRPC {
+		a = append(a, "--public-node") // advertise to other nodes' wallets
 	}
 	return a
 }

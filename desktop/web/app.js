@@ -72,8 +72,36 @@ async function refresh() {
       if (!el.name || !(el.name in c)) continue;
       if (el.type === "checkbox") el.checked = c[el.name]; else el.value = c[el.name];
     }
+    refreshPair();
   }
 }
+
+async function refreshPair() {
+  const p = await api("pair");
+  $("pair-toggle").checked = p.enabled;
+  $("pair-box").hidden = !p.enabled;
+  $("pair-none").hidden = p.addresses && p.addresses.length > 0;
+  const list = $("pair-list");
+  list.replaceChildren();
+  for (const a of p.addresses || []) {
+    const d = document.createElement("div");
+    d.className = "pair";
+    const img = document.createElement("img");
+    img.src = a.qr; img.alt = "QR code for " + a.address; img.width = 180; img.height = 180;
+    const code = document.createElement("code");
+    code.textContent = a.address;
+    d.append(img, code);
+    list.append(d);
+  }
+}
+
+$("pair-toggle").onchange = async (ev) => {
+  const c = await api("config");
+  c.pair_phones = ev.target.checked;
+  await api("config", c);
+  $("settings").elements["pair_phones"].value = String(c.pair_phones);
+  refreshPair();
+};
 
 $("btn-consent").onclick = async () => {
   await api("consent", { start_with_os: $("c-login").checked, allow_incoming: $("c-incoming").checked });
@@ -97,7 +125,8 @@ $("settings").onsubmit = async (ev) => {
   const out = {};
   for (const el of ev.target.elements) {
     if (!el.name) continue;
-    out[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value) : el.value;
+    out[el.name] = el.type === "checkbox" ? el.checked : el.type === "number" ? Number(el.value)
+      : el.type === "hidden" ? el.value === "true" : el.value;
   }
   try {
     const c = await api("config", out);

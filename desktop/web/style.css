@@ -27,3 +27,6 @@ input[type=number], input[type=text] { font:inherit; background:#22262b; color:v
 input.wide { width:100%; margin:4px 0 0; }
 pre { background:var(--card); padding:12px; border-radius:8px; white-space:pre-wrap; word-break:break-all; font-size:12px; }
 code { font-size:13px; }
+.pair { display:inline-flex; flex-direction:column; align-items:center; gap:6px; margin:8px 16px 8px 0; }
+.pair img { background:#fff; padding:8px; border-radius:8px; image-rendering:pixelated; }
+.pair code { font-size:1.1em; }

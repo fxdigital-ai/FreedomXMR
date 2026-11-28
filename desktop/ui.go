@@ -48,6 +48,7 @@ func newUI(node *Node, store *Store, quit func()) (*UI, error) {
 	mux.HandleFunc("GET /api/config", u.auth(u.getConfig))
 	mux.HandleFunc("POST /api/config", u.auth(u.postConfig))
 	mux.HandleFunc("POST /api/consent", u.auth(u.postConsent))
+	mux.HandleFunc("GET /api/pair", u.auth(u.getPair))
 	mux.HandleFunc("POST /api/start", u.auth(u.setRunning(true)))
 	mux.HandleFunc("POST /api/pause", u.auth(u.setRunning(false)))
 	mux.HandleFunc("POST /api/delete-data", u.auth(u.deleteData))
@@ -70,7 +71,7 @@ func (u *UI) hostCheck(h http.Handler) http.Handler {
 			http.Error(w, "bad host", http.StatusForbidden)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		h.ServeHTTP(w, r)
 	})

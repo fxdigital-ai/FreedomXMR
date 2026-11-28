@@ -52,12 +52,23 @@
       <button id="btn-quit">Quit app</button>
     </div>
 
+    <h2>Use this node from your phone wallet</h2>
+    <p class="muted">Point your phone's Monero wallet (Cake Wallet, Monerujo, Stack Wallet, Feather, FreedomX, or any wallet with a custom node setting) at this node, so your transactions go through a node you run instead of a stranger's.</p>
+    <label><input type="checkbox" id="pair-toggle"> Let wallets on my home network use this node</label>
+    <div id="pair-box" hidden>
+      <p id="pair-none" class="muted" hidden>No home network address found. Connect this computer to your Wi-Fi or router and try again.</p>
+      <div id="pair-list"></div>
+      <p class="muted">In your wallet, open the node settings, add a custom node, and enter the address above (scan it with your phone's camera to copy it). Leave login empty. Your phone must be on the same Wi-Fi.</p>
+      <p class="muted"><b>What this opens:</b> the node's read-only wallet interface (restricted RPC) on port 18089, only to devices on your network. It cannot control the node or your computer, it is not advertised, and it is never opened on your router. If your computer asks whether to allow incoming connections for monerod, allow it on private (home) networks only. Turn this off on shared or public Wi-Fi.</p>
+    </div>
+
     <h2>Settings</h2>
     <form id="settings">
       <label><input type="checkbox" name="prune"> Pruned mode (stores about 1/3 of the chain; still fully verifies)</label>
       <label><input type="checkbox" name="allow_incoming"> Allow incoming connections (UPnP on port 18080)</label>
       <label><input type="checkbox" name="pause_on_battery"> Pause while on battery</label>
       <label><input type="checkbox" name="start_with_windows"> Start when I log in (in the tray or menu bar, without opening this page)</label>
+      <input type="hidden" name="pair_phones">
       <label><input type="checkbox" name="public_rpc"> Advanced: offer a public restricted RPC on port 18089 so light wallets can use this node. Uses more bandwidth and needs port forwarding.</label>
       <div class="nums">
         <label>CPU threads <input type="number" name="max_threads" min="1"></label>
@@ -71,7 +82,7 @@
     </form>
 
     <h2>Transparency</h2>
-    <p class="muted">Exact command this app runs (bundled <code>monerod.exe</code> from getmonero.org, signature checked at build time):</p>
+    <p class="muted">Exact command this app runs (bundled <code>monerod</code> from getmonero.org, signature checked at build time):</p>
     <pre id="d-args"></pre>
     <p class="muted">Node log: <code id="d-log"></code></p>
 
