@@ -28,9 +28,13 @@
     <ul>
       <li>It does <b>not mine</b> and does not use your computer to earn money for anyone.</li>
       <li>It does not hold or touch any wallet or coins.</li>
-      <li>It does not run hidden. The orange tray icon is shown whenever the node runs, and <b>Quit</b> stops everything.</li>
+      <li>It never opens the node's control interface (RPC) to the internet. An optional, read-only public RPC for light wallets stays off unless you turn it on.</li>
+      <li>It does not run hidden. The orange icon in the tray (Windows) or menu bar (macOS) is shown whenever the node runs, and <b>Quit</b> stops everything.</li>
     </ul>
     <p class="muted">Running a node means other nodes can see your IP address is running Monero, just like running any Bitcoin or Monero node. If that matters for you, turn off incoming connections or use a VPN.</p>
+    <h3>Your choices</h3>
+    <label><input type="checkbox" id="c-login" checked> <b>Keep helping:</b> start the node when I log in. A node helps most when it is online most of the time. It still shows its icon and you can quit any time.</label>
+    <label><input type="checkbox" id="c-incoming" checked> <b>Accept incoming connections</b> from other nodes (port 18080, via UPnP). This is what lets new users sync from you. Turn it off if you would rather only connect out.</label>
     <button id="btn-consent" class="primary">I understand, start the node</button>
   </section>
 

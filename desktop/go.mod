@@ -1,4 +1,4 @@
-module github.com/hmerriman172756/FreedomXMR/desktop
+module github.com/fxdigital-ai/FreedomXMR/desktop
 
 go 1.26.0
 

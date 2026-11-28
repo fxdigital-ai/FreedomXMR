@@ -10,6 +10,17 @@ of a full node.
 
 It does **not** mine. It sends **no telemetry**. Nothing runs until you say so.
 
+## Does this actually help Monero?
+
+Yes, in a specific way. Monero's privacy and censorship resistance depend on
+many independent nodes, and especially on **reachable** nodes: ones that accept
+incoming connections so new users and wallets can sync from them. Most people
+who run a node today do it through the Monero GUI wallet, Gupax, or a home
+server like Umbrel or Start9. Those are great, but they are built for people
+who want a wallet, mining, or a home server. FreedomXMR does one thing: it
+turns an everyday Windows or Mac computer into a reachable, pruned node with
+safe limits, in about two clicks.
+
 ## Download
 
 Get the latest installer from [Releases](../../releases):
@@ -51,10 +62,10 @@ says the app is from an unidentified developer (right-click the app → *Open*).
 | Pruned blockchain | on (~100 GB instead of ~250 GB, still fully validates) |
 | CPU threads | a quarter of your cores, at low priority |
 | Upload / download cap | 1 MB/s / 8 MB/s |
-| Accept incoming peers (UPnP, port 18080) | on |
+| Accept incoming peers (UPnP, port 18080) | your choice on the first screen (ticked) |
 | Public RPC for light wallets (port 18089) | off |
 | Pause on battery | on |
-| Start when you log in | off |
+| Start when you log in | your choice on the first screen (ticked, since a node helps most when it is online) |
 | Mining | not included |
 
 ## Trust and verification

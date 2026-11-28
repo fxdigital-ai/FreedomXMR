@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -133,11 +134,30 @@ func (u *UI) postConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (u *UI) postConsent(w http.ResponseWriter, r *http.Request) {
-	c, err := u.store.Update(func(c *Config) { c.Consented, c.Running = true, true })
+	// The consent screen shows two choices next to the Start button. A missing
+	// field keeps the current setting.
+	var in struct {
+		StartWithOS   *bool `json:"start_with_os"`
+		AllowIncoming *bool `json:"allow_incoming"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil && err != io.EOF {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	c, err := u.store.Update(func(c *Config) {
+		c.Consented, c.Running = true, true
+		if in.StartWithOS != nil {
+			c.StartWithOS = *in.StartWithOS
+		}
+		if in.AllowIncoming != nil {
+			c.AllowIncoming = *in.AllowIncoming
+		}
+	})
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	_ = setStartWithOS(c.StartWithOS)
 	u.node.Kick()
 	writeJSON(w, c)
 }

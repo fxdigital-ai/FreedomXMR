@@ -42,6 +42,13 @@ func TestUIRequiresTokenAndHost(t *testing.T) {
 	if c := do("POST", "/api/consent", u.token, ""); c != 200 || !s.Get().Consented {
 		t.Errorf("consent: got %d", c)
 	}
+	// A consent choice is applied; start_with_os is left out so the test
+	// doesn't touch the real login items.
+	req, _ := http.NewRequest("POST", base+"/api/consent", strings.NewReader(`{"allow_incoming":false}`))
+	req.Header.Set("X-Token", u.token)
+	if r, err := http.DefaultClient.Do(req); err != nil || r.StatusCode != 200 || s.Get().AllowIncoming {
+		t.Errorf("consent choices not applied")
+	}
 	if c := do("GET", "/", "", ""); c != 200 {
 		t.Errorf("index: got %d", c)
 	}

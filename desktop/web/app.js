@@ -75,7 +75,10 @@ async function refresh() {
   }
 }
 
-$("btn-consent").onclick = async () => { await api("consent", {}); refresh(); };
+$("btn-consent").onclick = async () => {
+  await api("consent", { start_with_os: $("c-login").checked, allow_incoming: $("c-incoming").checked });
+  refresh();
+};
 $("btn-toggle").onclick = async () => {
   const s = await api("status");
   await api(s.running ? "pause" : "start", {});

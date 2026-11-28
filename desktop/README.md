@@ -38,7 +38,7 @@ It runs the official `monerod` as a pruned node with safe defaults. It does
 | Incoming peers via UPnP (port 18080) | on, max 32 | incoming slots are what actually helps the network |
 | Public restricted RPC (18089, `--public-node`) | **off** | useful for light wallets but more bandwidth and exposure |
 | Pause on battery | on | laptops |
-| Start when I log in | **off** | opt-in only (Windows: HKCU Run key; macOS: LaunchAgent) |
+| Start when I log in | ticked on the consent screen | a node helps most when online; the user sees and can untick it before Start (Windows: HKCU Run key; macOS: LaunchAgent) |
 | Mining | **not included** | see trade-offs |
 
 Local unrestricted RPC is bound to `127.0.0.1:18081` only, for the status page
