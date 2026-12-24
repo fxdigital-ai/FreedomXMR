@@ -27,6 +27,10 @@ input[type=number], input[type=text] { font:inherit; background:#22262b; color:v
 input.wide { width:100%; margin:4px 0 0; }
 pre { background:var(--card); padding:12px; border-radius:8px; white-space:pre-wrap; word-break:break-all; font-size:12px; }
 code { font-size:13px; }
-.pair { display:inline-flex; flex-direction:column; align-items:center; gap:6px; margin:8px 16px 8px 0; }
-.pair img { background:#fff; padding:8px; border-radius:8px; image-rendering:pixelated; }
-.pair code { font-size:1.1em; }
+.pair { display:inline-flex; flex-direction:column; align-items:stretch; gap:8px; margin:8px 16px 16px 0; min-width:260px; background:var(--card); padding:12px; border-radius:10px; }
+.pair img { background:#fff; padding:8px; border-radius:8px; image-rendering:pixelated; align-self:center; }
+.pair code { font-size:13px; word-break:break-all; }
+.pair-fields { display:flex; flex-direction:column; gap:6px; }
+.pair-field { display:grid; grid-template-columns:78px 1fr auto; gap:8px; align-items:center; }
+.pair-field .k { color:var(--mut); font-size:12px; }
+button.copy { padding:4px 8px; font-size:12px; }

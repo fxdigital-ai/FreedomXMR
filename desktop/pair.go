@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 
 	"rsc.io/qr"
 )
@@ -14,12 +16,12 @@ import (
 // Phone wallet pairing (home network).
 //
 // When PairPhones is on, monerod also serves its *restricted* RPC on port
-// 18089 on the local network. Restricted RPC is the read-only, wallet-facing
-// mode public nodes use: wallets can sync and send transactions, but it can't
-// stop the node, change settings or see other users' data. It is not
-// advertised (--public-node is only added by the separate PublicRPC setting),
-// and the port is never mapped on the router, so it is reachable from devices
-// on the same network only.
+// 18089 on the local network. Restricted RPC is the wallet-facing mode public
+// nodes use: wallets can sync, query height and fees, and broadcast
+// transactions, but it can't stop the node, change settings, start mining or
+// see other users' data. It is not advertised (--public-node is only added by
+// the separate PublicRPC setting), and the port is never mapped on the
+// router, so it is reachable from devices on the same network only.
 const walletRPCPort = 18089
 
 // lanAddresses lists this computer's private IPv4 addresses (home network),
@@ -62,10 +64,25 @@ func rank(ip string) int {
 	}
 }
 
-// nodeAddress is what a wallet needs: host:port. Every Monero wallet with a
-// custom-node setting (Cake, Monerujo, Stack, Feather, FreedomX, GUI, CLI)
-// accepts this form.
+// nodeAddress is host:port for the restricted wallet RPC.
 func nodeAddress(ip string) string { return net.JoinHostPort(ip, strconv.Itoa(walletRPCPort)) }
+
+func pairAddrFor(login rpcLogin, host string) (pairAddr, error) {
+	hostport := nodeAddress(host)
+	uri := pairingURI(login, hostport)
+	q, err := qrDataURL(uri)
+	if err != nil {
+		return pairAddr{}, err
+	}
+	return pairAddr{
+		Address:  uri,
+		QR:       q,
+		Host:     host,
+		Port:     walletRPCPort,
+		Username: login.user,
+		Password: login.pass,
+	}, nil
+}
 
 func qrDataURL(text string) (string, error) {
 	c, err := qr.Encode(text, qr.M)
@@ -80,6 +97,9 @@ type pairInfo struct {
 	Enabled   bool       `json:"enabled"`
 	Running   bool       `json:"running"`
 	Addresses []pairAddr `json:"addresses"`
+	Username  string     `json:"username,omitempty"`
+	Password  string     `json:"password,omitempty"`
+	Port      int        `json:"port"`
 
 	AwayEnabled bool      `json:"away_enabled"`
 	AwayStatus  string    `json:"away_status"`
@@ -87,22 +107,40 @@ type pairInfo struct {
 }
 
 type pairAddr struct {
-	Address string `json:"address"`
-	QR      string `json:"qr"`
+	Address  string `json:"address"`
+	QR       string `json:"qr"`
+	Host     string `json:"host"`
+	Port     int    `json:"port"`
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+func (u *UI) pairLogin() (rpcLogin, error) {
+	return loadOrCreateRPCLogin(filepath.Dir(u.store.path))
 }
 
 func (u *UI) getPair(w http.ResponseWriter, r *http.Request) {
 	c := u.store.Get()
-	info := pairInfo{Enabled: c.PairPhones, Running: u.node.running()}
+	login, err := u.pairLogin()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	info := pairInfo{
+		Enabled:  c.PairPhones,
+		Running:  u.node.running(),
+		Username: login.user,
+		Password: login.pass,
+		Port:     walletRPCPort,
+	}
 	if c.PairPhones {
 		for _, ip := range lanAddresses() {
-			a := nodeAddress(ip)
-			q, err := qrDataURL(a)
+			a, err := pairAddrFor(login, ip)
 			if err != nil {
 				http.Error(w, fmt.Sprint("qr: ", err), http.StatusInternalServerError)
 				return
 			}
-			info.Addresses = append(info.Addresses, pairAddr{Address: a, QR: q})
+			info.Addresses = append(info.Addresses, a)
 		}
 	}
 	info.AwayEnabled = c.PairAway
@@ -112,12 +150,13 @@ func (u *UI) getPair(w http.ResponseWriter, r *http.Request) {
 			info.AwayStatus = "Starts when the node is running"
 		}
 		if a := u.tor.Onion(); a != "" && u.tor.running() {
-			q, err := qrDataURL(a)
+			host := strings.TrimSuffix(a, fmt.Sprintf(":%d", walletRPCPort))
+			pa, err := pairAddrFor(login, host)
 			if err != nil {
 				http.Error(w, fmt.Sprint("qr: ", err), http.StatusInternalServerError)
 				return
 			}
-			info.Onion = &pairAddr{Address: a, QR: q}
+			info.Onion = &pa
 		}
 	}
 	writeJSON(w, info)

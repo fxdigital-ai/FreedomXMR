@@ -10,12 +10,12 @@
 
 Not sure which Mac you have? Apple menu → About This Mac. "Chip: Apple M…" means Apple silicon.
 
-You need about **100 GB of free disk**. The first sync takes from several hours to a couple of days.
+You need about **150 GB of free disk**. The first sync takes from several hours to a couple of days. macOS 12 or later is required.
 
-## First launch: these builds are not code-signed yet
+## First launch
 
-- **Windows:** if you see "Windows protected your PC", click **More info**, then **Run anyway**.
-- **macOS:** open the DMG and drag FreedomXMR to Applications. The first time, **right-click** FreedomXMR → **Open** → **Open**. On macOS 15 or later, if there's no Open button, go to System Settings → Privacy & Security and click **Open Anyway** next to FreedomXMR.
+- **macOS (signed release):** open the DMG and drag FreedomXMR to Applications. Official `release` / `v*` builds are Developer ID signed and notarized.
+- **Windows:** if the build is unsigned and you see "Windows protected your PC", click **More info**, then **Run anyway**. Compare the SHA-256 with `SHA256SUMS.txt`.
 
 ## Beta status
 

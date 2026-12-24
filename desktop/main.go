@@ -12,9 +12,11 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"sync"
+	"syscall"
 
 	"fyne.io/systray"
 )
@@ -51,6 +53,17 @@ func main() {
 	if err != nil {
 		showError("Cannot read settings: " + err.Error())
 		return
+	}
+	// Existing installs already have a blockchain folder; mark it so Delete
+	// can remove only Monero's files after an upgrade.
+	if c := store.Get(); hasExistingDB(c.DataDir) {
+		_ = claimDataDir(c.DataDir)
+	}
+	if login, err := loadOrCreateRPCLogin(base); err != nil {
+		showError("Cannot prepare node login: " + err.Error())
+		return
+	} else {
+		setRPCLogin(login.user, login.pass)
 	}
 
 	exe, _ := os.Executable()
@@ -148,6 +161,14 @@ func main() {
 		cancel()
 		wg.Wait()
 	}
+
+	go func() {
+		ch := make(chan os.Signal, 1)
+		signal.Notify(ch, os.Interrupt, syscall.SIGTERM)
+		sig := <-ch
+		log.Printf("received %s; stopping monerod and tor", sig)
+		systray.Quit()
+	}()
 
 	systray.Run(onReady, onExit)
 }

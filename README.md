@@ -28,19 +28,25 @@ Get the latest installer from [Releases](../../releases):
 | System | File |
 |---|---|
 | Windows 10/11 (64-bit) | `FreedomXMR-x.y.z-windows-x64.msi` (or the portable `.zip`) |
-| macOS 11+ on Apple silicon (M1 and later) | `FreedomXMR-x.y.z-macos-arm64.dmg` |
-| macOS 11+ on Intel | `FreedomXMR-x.y.z-macos-amd64.dmg` |
+| macOS 12+ on Apple silicon (M1 and later) | `FreedomXMR-x.y.z-macos-arm64.dmg` |
+| macOS 12+ on Intel | `FreedomXMR-x.y.z-macos-amd64.dmg` |
 
 Check your download against `SHA256SUMS.txt` in the same release, or follow
 [VERIFY.md](VERIFY.md) to check signatures, build provenance and reproducible builds.
 
-**First launch on unsigned builds.** Until the builds are code-signed, Windows
-shows "Windows protected your PC" (click *More info* → *Run anyway*), and macOS
-says the app is from an unidentified developer (right-click the app → *Open*).
+**Signed macOS releases.** Official macOS builds from the `release` branch or a
+`v*` tag are Developer ID signed and notarized. After opening the DMG, drag
+FreedomXMR to Applications. Gatekeeper should accept the app.
+
+**Windows.** If a Windows build is Authenticode-signed, the publisher is the
+FreedomX organization. If it is unsigned, Windows shows "Windows protected your
+PC" (click *More info* → *Run anyway*). Always compare the file's SHA-256 with
+`SHA256SUMS.txt`. Unsigned CI builds from pull requests are for testing only.
 
 ## What you need
 
-- About **100 GB free disk** (an SSD makes the first sync much faster)
+- About **150 GB free disk** (the pruned chain is about 100 GB and the app
+  needs headroom; an SSD makes the first sync much faster)
 - A home internet connection. Uploads are capped at 1 MB/s by default.
 - The first sync takes from several hours to a couple of days.
 
@@ -70,15 +76,17 @@ address with its own QR code. Wallets with Tor support (Cake Wallet, Monerujo
 with Orbot, Stack Wallet, Feather, FreedomX) then use your node from anywhere,
 without opening anything on your router and without revealing your home IP.
 
-Both are off by default. They open only Monero's read-only wallet interface
-(restricted RPC), never the node's control interface, and the node is not
-advertised. You can make a new onion address at any time if the old one leaks.
+Both are off by default. They open only Monero's restricted wallet RPC on
+port 18089: wallets can sync, look up height and fees, and broadcast
+transactions. They never open the node's control interface (`127.0.0.1:18081`),
+and LAN pairing is not advertised and is not mapped on the router. You can
+make a new onion address at any time if the old one leaks.
 
 ## Safe defaults
 
 | Setting | Default |
 |---|---|
-| Pruned blockchain | on (~100 GB instead of ~250 GB, still fully validates) |
+| Pruned blockchain | on (~100 GB of chain data; the app requires 150 GB free) |
 | CPU threads | a quarter of your cores, at low priority |
 | Upload / download cap | 1 MB/s / 8 MB/s |
 | Accept incoming peers (UPnP, port 18080) | your choice on the first screen (ticked) |
@@ -91,9 +99,11 @@ advertised. You can make a new onion address at any time if the old one leaks.
 
 ## Trust and verification
 
-- `monerod` is the **official release** from getmonero.org. CI checks the
-  signing key fingerprint of Monero's release signer (binaryFate), the GPG
-  signature on `hashes.txt`, and the archive's SHA-256 before bundling it.
+- `monerod` is the **official release** from getmonero.org, pinned in
+  [`MONERO_VERSION`](MONERO_VERSION). CI checks the signing key fingerprint of
+  Monero's release signer (binaryFate), decrypts the GPG-signed `hashes.txt`
+  payload, and matches the archive's SHA-256 to both that payload and the
+  pinned checksum. Tor is pinned the same way in [`TOR_VERSION`](TOR_VERSION).
   See [`scripts/fetch-monerod.sh`](scripts/fetch-monerod.sh).
 - Every installer is built in public by GitHub Actions from this repo. See
   [`.github/workflows/build.yml`](.github/workflows/build.yml).
@@ -109,7 +119,8 @@ desktop/installer/       Windows MSI (WiX 5)
 desktop/macos/           macOS .app bundle and .dmg script
 scripts/fetch-monerod.sh download + verify official monerod
 scripts/fetch-tor.sh     download + verify official tor (Tor Expert Bundle)
-MONERO_VERSION           "latest", or a pinned Monero version
+MONERO_VERSION           pinned Monero version
+TOR_VERSION              pinned Tor Browser / expert-bundle version
 ```
 
 More detail on the design and trade-offs is in
@@ -133,7 +144,7 @@ desktop/macos/build-app.sh 0.0.0-dev arm64 bin-arm64
 
 ## Why not phones?
 
-A pruned Monero node still needs about 100 GB of storage and has to stay
+A pruned Monero node still needs about 150 GB of free disk and has to stay
 online to help the network. Phones rarely have that space, and iOS and Android
 stop apps that run in the background. FreedomXMR focuses on computers, where a
 node can actually make a difference.
