@@ -19,7 +19,7 @@
     <p>This app runs a <b>Monero node</b>: a copy of the Monero blockchain that checks transactions and shares blocks with other people. More independent nodes make Monero harder to censor or attack.</p>
     <h3>What it will do</h3>
     <ul>
-      <li>Download and store the blockchain, about <b>100 GB</b> in pruned mode (about 250 GB for a full copy) in <code id="c-datadir"></code>. You have <b id="c-free"></b> free.</li>
+      <li>Download and store the blockchain, about <b>100 GB</b> in pruned mode (about 250 GB for a full copy). The app requires <b>150 GB free</b> in <code id="c-datadir"></code>. You have <b id="c-free"></b> free.</li>
       <li>Use your internet connection. The first sync downloads the whole chain; after that, uploads are capped at <b id="c-up"></b> KB/s by default.</li>
       <li>Use up to <b id="c-threads"></b> CPU threads at low priority, so your computer stays responsive. It pauses on battery by default.</li>
       <li>Accept incoming connections from other nodes on port 18080, if your router allows it (UPnP). You can turn this off.</li>
@@ -28,7 +28,7 @@
     <ul>
       <li>It does <b>not mine</b> and does not use your computer to earn money for anyone.</li>
       <li>It does not hold or touch any wallet or coins.</li>
-      <li>It never opens the node's control interface (RPC) to anyone. Wallet access for your own phone, which is read-only, stays off unless you turn it on.</li>
+      <li>It never opens the node's control interface (RPC) to anyone. Wallet access for your own phone stays off unless you turn it on. That wallet interface can sync, query height and fees, and broadcast transactions; it cannot stop the node or change settings.</li>
       <li>It does not run hidden. The orange icon in the tray (Windows) or menu bar (macOS) is shown whenever the node runs, and <b>Quit</b> stops everything.</li>
     </ul>
     <p class="muted">Running a node means other nodes can see your IP address is running Monero, just like running any Bitcoin or Monero node. If that matters for you, turn off incoming connections or use a VPN.</p>
@@ -59,7 +59,7 @@
       <p id="pair-none" class="muted" hidden>No home network address found. Connect this computer to your Wi-Fi or router and try again.</p>
       <div id="pair-list"></div>
       <p class="muted">In your wallet, open the node settings, add a custom node, and enter the address above (scan it with your phone's camera to copy it). Leave login empty. Your phone must be on the same Wi-Fi.</p>
-      <p class="muted"><b>What this opens:</b> the node's read-only wallet interface (restricted RPC) on port 18089, only to devices on your network. It cannot control the node or your computer, it is not advertised, and it is never opened on your router. If your computer asks whether to allow incoming connections for monerod, allow it on private (home) networks only. Turn this off on shared or public Wi-Fi.</p>
+      <p class="muted"><b>What this opens:</b> the node's restricted wallet RPC on port 18089, reachable from devices on your home network. Wallets can sync, query height and fees, and broadcast transactions. It cannot stop the node, change settings, or start mining. It is not advertised, and it is never opened on your router. If your computer asks whether to allow incoming connections for monerod, allow it on private (home) networks only. Turn this off on shared or public Wi-Fi.</p>
     </div>
 
     <label><input type="checkbox" id="away-toggle"> Let my phone wallet use this node when I'm away from home (private Tor address)</label>
@@ -67,7 +67,7 @@
       <p id="away-status" class="muted"></p>
       <div id="away-list"></div>
       <p class="muted">Add this <code>.onion</code> address as a custom node in a wallet that supports Tor (for example Cake Wallet with its built-in Tor turned on, Monerujo with Orbot, Stack Wallet, Feather, or FreedomX). It works from anywhere, on any network.</p>
-      <p class="muted"><b>What this opens:</b> the same read-only wallet interface, reachable only through Tor at this address. Nothing is opened on your router and your home IP address is never revealed to your phone's network or anyone else. Treat the address like a password: anyone who has it can use your node to sync a wallet (they can't control the node or see your wallets). If it leaks, make a new one.</p>
+      <p class="muted"><b>What this opens:</b> the same restricted wallet RPC, reachable only through Tor at this address. Nothing is opened on your router and your home IP address is never revealed to your phone's network or anyone else. Treat the address like a password: anyone who has it can use your node to sync a wallet and broadcast transactions (they can't control the node or see your wallets). If it leaks, make a new one.</p>
       <button id="btn-new-onion" type="button">Make a new address (old one stops working)</button>
     </div>
 

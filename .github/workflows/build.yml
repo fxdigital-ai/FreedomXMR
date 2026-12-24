@@ -27,11 +27,14 @@ jobs:
           cache-dependency-path: desktop/go.sum
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test -race ./...
       - run: GOOS=windows GOARCH=amd64 go vet ./...
       - name: Check macOS DMG staging cannot include signing material
         working-directory: .
         run: bash scripts/test-macos-dmg-staging.sh
+      - name: Check unsigned prepended Monero hashes are ignored
+        working-directory: .
+        run: bash scripts/test-fetch-monerod-hashes.sh
 
   version:
     runs-on: ubuntu-latest

@@ -9,7 +9,7 @@ It runs the official `monerod` as a pruned node with safe defaults. It does
 1. Double-click `FreedomXMR-x.y.z.msi`. It installs per-user (no admin
    prompt) to `%LOCALAPPDATA%\Programs\FreedomXMR` and opens the app.
 2. A local page opens in the browser with a plain-language consent screen: disk
-   (~100 GB pruned), bandwidth, CPU, the fact that peers can see the IP runs
+   (150 GB free disk required; ~100 GB pruned chain), bandwidth, CPU, the fact that peers can see the IP runs
    Monero, and that it never mines. **Nothing runs until they click Start.**
 3. An orange tray icon appears while the node runs (grey when paused). The tray
    menu shows sync % and peers, and has Open dashboard, Pause/Start, and Quit.
@@ -42,7 +42,9 @@ It runs the official `monerod` as a pruned node with safe defaults. It does
 | Mining | **not included** | see trade-offs |
 
 Local unrestricted RPC is bound to `127.0.0.1:18081` only, for the status page
-and a clean shutdown (`/stop_daemon`).
+and a clean shutdown (`/stop_daemon`). Each launch generates a random
+`--rpc-login` (never logged); CORS is left disabled. Restricted wallet RPC on
+18089 is separate and is what phone pairing uses.
 
 ## Safety and transparency
 
@@ -60,10 +62,9 @@ and a clean shutdown (`/stop_daemon`).
   already used by another node.
 - `monerod` is the official release, verified at build time by
   `scripts/fetch-monerod.sh`: it checks binaryFate's GPG key fingerprint, the
-  signature on `hashes.txt`, and the archive's SHA-256 before bundling. The
-  signed `hashes.txt` lists only the current release, so `MONERO_VERSION` is
-  `latest` by default; set a version there to pin one, and the build fails if
-  it is no longer current.
+  signature on `hashes.txt`, decrypts only the signed payload, and matches the
+  archive's SHA-256 to both that payload and `scripts/monero-archives.sha256`.
+  `MONERO_VERSION` and `TOR_VERSION` pin exact versions.
 
 ## Layout
 
@@ -97,7 +98,7 @@ later, the right shape is **P2Pool** (decentralized, no pool operator) with the
 user's own payout address, off by default, separate opt-in, CPU-capped, and
 probably as a separate download.
 
-**Pruned vs. full.** Pruned by default (~100 GB vs ~250 GB). Pruned nodes still
+**Pruned vs. full.** Pruned by default (~100 GB vs ~250 GB of chain data; 150 GB free required). Pruned nodes still
 validate everything and serve most data; a full-node toggle is in settings.
 
 **Bundled vs. downloaded monerod.** Bundled: one-click works offline, and
@@ -111,13 +112,11 @@ so it exits if the app dies, and `SocksPort 0` so it is not a proxy for
 anything else. Relaying Monero P2P traffic over Tor/I2P (`--anonymous-inbound`)
 is a candidate for a later version.
 
-**Code signing.** On macOS, builds are ad-hoc signed only. For a smooth
-first launch they need an Apple Developer ID ($99/year) plus notarization;
-`macos/build-app.sh` has a marked spot. Unsigned MSIs show "Windows protected your PC" (SmartScreen).
-Options: Azure Trusted Signing (cheapest, ~$10/month, needs an org with 3+ years
-of history or identity validation), or an OV/EV certificate from a CA
-(~$200–500/year, hardware token or cloud HSM). The workflow has a marked spot
-for the signing step. `monerod.exe` itself ships unsigned by the Monero project.
+**Code signing.** Official macOS release builds are Developer ID signed and
+notarized when the Apple secrets are present. Signing material is created
+outside the DMG staging folder. Windows uses Azure Trusted Signing on release
+refs when those secrets exist. Pull requests never receive signing secrets.
+`monerod.exe` itself ships unsigned by the Monero project.
 
 **Per-user install.** No admin prompt and no service, so the node runs
 only while the user is logged in. A Windows service or macOS LaunchDaemon would

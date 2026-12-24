@@ -14,12 +14,12 @@ import (
 // Phone wallet pairing (home network).
 //
 // When PairPhones is on, monerod also serves its *restricted* RPC on port
-// 18089 on the local network. Restricted RPC is the read-only, wallet-facing
-// mode public nodes use: wallets can sync and send transactions, but it can't
-// stop the node, change settings or see other users' data. It is not
-// advertised (--public-node is only added by the separate PublicRPC setting),
-// and the port is never mapped on the router, so it is reachable from devices
-// on the same network only.
+// 18089 on the local network. Restricted RPC is the wallet-facing mode public
+// nodes use: wallets can sync, query height and fees, and broadcast
+// transactions, but it can't stop the node, change settings, start mining or
+// see other users' data. It is not advertised (--public-node is only added by
+// the separate PublicRPC setting), and the port is never mapped on the
+// router, so it is reachable from devices on the same network only.
 const walletRPCPort = 18089
 
 // lanAddresses lists this computer's private IPv4 addresses (home network),

@@ -2,7 +2,8 @@
 # Download the official Monero CLI release for one platform and verify it:
 #   1. binaryFate's signing key must match the pinned fingerprint,
 #   2. hashes.txt must carry a valid signature from that key,
-#   3. the archive's SHA-256 must match hashes.txt.
+#   3. only the GPG-verified signed payload is parsed for SHA-256,
+#   4. the archive's SHA-256 must match both the signed hashes and the pin.
 # Then copy monerod (and Monero's LICENSE) into OUT_DIR.
 #
 # Usage: scripts/fetch-monerod.sh <platform> <out-dir>
@@ -15,6 +16,9 @@ OUT="$(mkdir -p "$2" && cd "$2" && pwd)"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Fingerprint from https://www.getmonero.org/resources/user-guides/verification-allos-advanced.html
 FPR="${MONERO_SIGNER_FPR:-81AC591FE9C4B65C5806AFC3F0AF4D462A0BDF92}"
+PINNED_V=$(tr -d '[:space:]' < "$ROOT/MONERO_VERSION")
+[ -n "$PINNED_V" ] && [ "$PINNED_V" != "latest" ] \
+  || { echo "MONERO_VERSION must pin an exact version (got '$PINNED_V')" >&2; exit 1; }
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -28,27 +32,27 @@ curl -fsSL -o binaryfate.asc https://raw.githubusercontent.com/monero-project/mo
 # --import can exit non-zero over third-party signatures we don't have; the
 # fingerprint check is what authenticates the key.
 gpg --batch --import binaryfate.asc >/dev/null 2>&1 || true
-gpg --batch --with-colons --fingerprint | grep -q "fpr:::::::::$FPR:" \
-  || { echo "signer key fingerprint mismatch" >&2; exit 1; }
-gpg --batch --status-fd 1 --verify hashes.txt 2>/dev/null | grep -q "VALIDSIG $FPR" \
-  || { echo "hashes.txt signature invalid" >&2; exit 1; }
+bash "$ROOT/scripts/verify-monero-hashes.sh" hashes.txt hashes.verified "$FPR"
 
-# The signed hashes.txt lists only the current release. MONERO_VERSION may
-# pin one, but it must be the current one.
-listed=$(grep -oE "monero-$PLATFORM-v[0-9.]+\.(zip|tar\.bz2)" hashes.txt | head -1 || true)
-[ -n "$listed" ] || { echo "no $PLATFORM entry in hashes.txt" >&2; exit 1; }
+# Parse only the cryptographically verified payload.
+listed=$(grep -oE "monero-$PLATFORM-${PINNED_V}\.(zip|tar\.bz2)" hashes.verified | head -1 || true)
+[ -n "$listed" ] || { echo "no $PLATFORM $PINNED_V entry in verified hashes.txt" >&2; exit 1; }
 V=$(sed -E "s/monero-$PLATFORM-(v[0-9.]+)\..*/\1/" <<<"$listed")
-pinned=$(tr -d '[:space:]' < "$ROOT/MONERO_VERSION")
-if [ "$pinned" != "latest" ] && [ "$pinned" != "$V" ]; then
-  echo "MONERO_VERSION is $pinned but the current signed release is $V. Update MONERO_VERSION (or set it to latest)." >&2
+if [ "$PINNED_V" != "$V" ]; then
+  echo "MONERO_VERSION is $PINNED_V but the signed hashes list $V. Update the pin." >&2
   exit 1
 fi
 
+want=$(grep -F " $listed" hashes.verified | awk '{print $1}' | head -1)
+pinned_sum=$(awk -v f="$listed" '$2 == f { print $1; exit }' "$ROOT/scripts/monero-archives.sha256")
+[ -n "$want" ] || { echo "no SHA-256 for $listed in verified hashes" >&2; exit 1; }
+[ -n "$pinned_sum" ] || { echo "no pinned SHA-256 for $listed" >&2; exit 1; }
+[ "$want" = "$pinned_sum" ] || { echo "pinned checksum does not match signed hashes for $listed" >&2; exit 1; }
+
 curl -fsSLO "https://downloads.getmonero.org/cli/$listed"
-want=$(grep -F " $listed" hashes.txt | awk '{print $1}' | head -1)
 if command -v sha256sum >/dev/null; then got=$(sha256sum "$listed" | awk '{print $1}')
 else got=$(shasum -a 256 "$listed" | awk '{print $1}'); fi
-[ -n "$want" ] && [ "$want" = "$got" ] || { echo "sha256 mismatch: want=$want got=$got" >&2; exit 1; }
+[ "$want" = "$got" ] || { echo "sha256 mismatch: want=$want got=$got" >&2; exit 1; }
 
 case "$listed" in
   *.zip) unzip -q "$listed" ;;

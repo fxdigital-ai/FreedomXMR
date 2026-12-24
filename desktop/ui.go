@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 	"time"
 )
@@ -100,7 +99,7 @@ func (u *UI) getStatus(w http.ResponseWriter, r *http.Request) {
 		"status":    u.node.Status(),
 		"running":   c.Running,
 		"consented": c.Consented,
-		"args":      monerodArgs(c, u.node.logPath),
+		"args":      u.node.displayArgs(c),
 		"log_path":  u.node.logPath,
 	})
 }
@@ -183,8 +182,8 @@ func (u *UI) deleteData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := u.store.Get()
-	if err := os.RemoveAll(c.DataDir); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+	if err := deleteBlockchainData(c.DataDir); err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})

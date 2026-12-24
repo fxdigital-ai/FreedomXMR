@@ -52,6 +52,11 @@ func main() {
 		showError("Cannot read settings: " + err.Error())
 		return
 	}
+	// Existing installs already have a blockchain folder; mark it so Delete
+	// can remove only Monero's files after an upgrade.
+	if c := store.Get(); hasExistingDB(c.DataDir) {
+		_ = claimDataDir(c.DataDir)
+	}
 
 	exe, _ := os.Executable()
 	monerod := filepath.Join(filepath.Dir(exe), monerodName)

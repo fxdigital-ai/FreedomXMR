@@ -34,13 +34,17 @@ Releases from v0.1.1 onward carry attestations.
 
 ## 3. Operating system signatures
 
-Once code signing is set up (see [SIGNING.md](SIGNING.md)):
+Official builds from the `release` branch or a `v*` tag are signed when the
+matching secrets are configured (see [SIGNING.md](SIGNING.md)). Pull-request
+builds are unsigned.
 
-- **Windows:** right-click the `.msi` → Properties → Digital Signatures. The
-  signer is the FreedomX organization's Azure Trusted Signing identity. Or:
-  `Get-AuthenticodeSignature .\FreedomXMR-*.msi`
-- **macOS:** `spctl --assess --type open --context context:primary-signature -v FreedomXMR-*.dmg`
+- **macOS (signed release):** `spctl --assess --type open --context context:primary-signature -v FreedomXMR-*.dmg`
   should say `accepted` and `source=Notarized Developer ID`.
+- **Windows:** if the MSI is Authenticode-signed, right-click → Properties →
+  Digital Signatures. The signer is the FreedomX organization's Azure Trusted
+  Signing identity. Or: `Get-AuthenticodeSignature .\FreedomXMR-*.msi`
+  If the Windows build is unsigned, rely on the SHA-256 in `SHA256SUMS.txt`
+  (level 1) and the build provenance attestation (level 2).
 
 ## 4. Check the bundled Monero and Tor binaries
 

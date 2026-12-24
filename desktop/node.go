@@ -45,17 +45,32 @@ type Node struct {
 	monerod string // path to bundled monerod.exe
 	logPath string
 
-	mu       sync.Mutex
-	cmd      *exec.Cmd
-	exited   chan struct{}
-	status   Status
-	failures int
-	nextTry  time.Time
-	onChange func(Status)
+	mu           sync.Mutex
+	cmd          *exec.Cmd
+	exited       chan struct{}
+	status       Status
+	failures     int
+	nextTry      time.Time
+	startedAt    time.Time
+	healthySince time.Time
+	rpcUser      string
+	rpcPass      string
+	onChange     func(Status)
 }
 
 func newNode(store *Store, monerod, logPath string) *Node {
 	return &Node{store: store, monerod: monerod, logPath: logPath}
+}
+
+func (n *Node) displayArgs(c Config) []string {
+	n.mu.Lock()
+	user := n.rpcUser
+	n.mu.Unlock()
+	args := monerodArgs(c, n.logPath)
+	if user != "" {
+		args = append(args, "--rpc-login", user+":********")
+	}
+	return args
 }
 
 func (n *Node) Status() Status {
@@ -106,6 +121,8 @@ func monerodArgs(c Config, logPath string) []string {
 		"--max-log-file-size", strconv.Itoa(10 << 20),
 		"--max-log-files", "2",
 		// Local unrestricted RPC for this app's status page only.
+		// Login is added at start and never written to logs or the dashboard.
+		// CORS stays disabled: --rpc-access-control-origins is omitted.
 		"--rpc-bind-ip", "127.0.0.1",
 		"--rpc-bind-port", "18081",
 		"--no-zmq",
@@ -145,11 +162,21 @@ func monerodArgs(c Config, logPath string) []string {
 	return a
 }
 
+// monerodStartArgs is the command line actually passed to monerod, including
+// the per-launch RPC login. Callers must not log the password.
+func monerodStartArgs(c Config, logPath string, login rpcLogin) []string {
+	a := monerodArgs(c, logPath)
+	if login.user != "" {
+		a = append(a, "--rpc-login", login.user+":"+login.pass)
+	}
+	return a
+}
+
 func (n *Node) start(c Config) error {
 	if _, err := os.Stat(n.monerod); err != nil {
 		return fmt.Errorf("monerod not found at %s (reinstall the app)", n.monerod)
 	}
-	if err := os.MkdirAll(c.DataDir, 0o700); err != nil {
+	if err := claimDataDir(c.DataDir); err != nil {
 		return err
 	}
 	need := uint64(minFreePruned)
@@ -163,10 +190,17 @@ func (n *Node) start(c Config) error {
 		return fmt.Errorf("ports 18080/18081 are in use: another Monero node is probably already running on this computer")
 	}
 
-	cmd := exec.Command(n.monerod, monerodArgs(c, n.logPath)...)
+	login, err := newRPCLogin()
+	if err != nil {
+		return err
+	}
+	setRPCLogin(login.user, login.pass)
+
+	cmd := exec.Command(n.monerod, monerodStartArgs(c, n.logPath, login)...)
 	cmd.Dir = filepath.Dir(n.monerod)
 	configureChild(cmd) // no console window, below-normal priority
 	if err := cmd.Start(); err != nil {
+		setRPCLogin("", "")
 		return err
 	}
 	afterStart(cmd, "monerod") // tie to a job object so it dies with us
@@ -178,6 +212,9 @@ func (n *Node) start(c Config) error {
 	}()
 	n.mu.Lock()
 	n.cmd, n.exited = cmd, exited
+	n.startedAt = time.Now()
+	n.healthySince = time.Time{}
+	n.rpcUser, n.rpcPass = login.user, login.pass
 	n.mu.Unlock()
 	log.Printf("monerod started pid=%d", cmd.Process.Pid)
 	return nil
@@ -203,7 +240,9 @@ func (n *Node) stop() {
 	}
 	n.mu.Lock()
 	n.cmd = nil
+	n.rpcUser, n.rpcPass = "", ""
 	n.mu.Unlock()
+	setRPCLogin("", "")
 }
 
 // Run is the supervisor loop. It reconciles the desired state (config +
@@ -242,14 +281,18 @@ func (n *Node) tick(ctx context.Context) {
 	case !c.Consented:
 		base.State, base.Message = StateNeedsConsent, "Waiting for you to review and start"
 	case want && !isRunning:
+		n.noteUnexpectedExit()
 		if time.Now().Before(n.nextTry) {
 			base.State = StateError
 			base.Message = n.Status().Message
+			if base.Message == "" {
+				base.Message = "The Monero node stopped. Retrying shortly."
+			}
 			break
 		}
 		if err := n.start(c); err != nil {
 			n.failures++
-			backoff := time.Duration(1<<min(n.failures, 6)) * 10 * time.Second
+			backoff := restartBackoff(n.failures)
 			n.nextTry = time.Now().Add(backoff)
 			base.State, base.Message = StateError, err.Error()
 			log.Printf("start failed: %v (retry in %s)", err, backoff)
@@ -274,7 +317,7 @@ func (n *Node) tick(ctx context.Context) {
 		if err != nil {
 			base.State, base.Message = StateStarting, "Node is starting up"
 		} else {
-			n.failures = 0
+			n.noteHealthy()
 			base.Info = info
 			if info.Synchronized || (info.TargetHeight > 0 && info.Height >= info.TargetHeight) {
 				base.State, base.Message = StateSynced, "Synced and helping the network"
@@ -297,6 +340,59 @@ func syncPct(i *NodeInfo) string {
 		return "(finding peers)"
 	}
 	return fmt.Sprintf("%.1f%%", 100*float64(i.Height)/float64(i.TargetHeight))
+}
+
+// restartBackoff is 3s, 6s, 12s, then capped at 30s.
+func restartBackoff(failures int) time.Duration {
+	switch {
+	case failures <= 1:
+		return 3 * time.Second
+	case failures == 2:
+		return 6 * time.Second
+	case failures == 3:
+		return 12 * time.Second
+	default:
+		return 30 * time.Second
+	}
+}
+
+const healthyResetAfter = 60 * time.Second
+
+func (n *Node) noteUnexpectedExit() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.cmd == nil {
+		return
+	}
+	select {
+	case <-n.exited:
+	default:
+		return
+	}
+	n.failures++
+	backoff := restartBackoff(n.failures)
+	n.nextTry = time.Now().Add(backoff)
+	n.cmd = nil
+	n.rpcUser, n.rpcPass = "", ""
+	setRPCLogin("", "")
+	msg := fmt.Sprintf("The Monero node stopped unexpectedly. Retrying in %s.", backoff)
+	if n.failures >= 3 {
+		msg = fmt.Sprintf("The Monero node keeps stopping (%d times). Retrying in %s. Check the node log.", n.failures, backoff)
+	}
+	n.status.State = StateError
+	n.status.Message = msg
+	log.Printf("monerod exited while it should be running (failure %d, retry in %s)", n.failures, backoff)
+}
+
+func (n *Node) noteHealthy() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.healthySince.IsZero() {
+		n.healthySince = time.Now()
+	}
+	if time.Since(n.healthySince) >= healthyResetAfter {
+		n.failures = 0
+	}
 }
 
 func hasExistingDB(dir string) bool {
