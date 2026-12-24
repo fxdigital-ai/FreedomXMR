@@ -63,14 +63,8 @@ func newNode(store *Store, monerod, logPath string) *Node {
 }
 
 func (n *Node) displayArgs(c Config) []string {
-	n.mu.Lock()
-	user := n.rpcUser
-	n.mu.Unlock()
-	args := monerodArgs(c, n.logPath)
-	if user != "" {
-		args = append(args, "--rpc-login", user+":********")
-	}
-	return args
+	// RPC login is passed through the RPC_LOGIN environment variable, never argv.
+	return monerodArgs(c, n.logPath)
 }
 
 func (n *Node) Status() Status {
@@ -121,7 +115,7 @@ func monerodArgs(c Config, logPath string) []string {
 		"--max-log-file-size", strconv.Itoa(10 << 20),
 		"--max-log-files", "2",
 		// Local unrestricted RPC for this app's status page only.
-		// Login is added at start and never written to logs or the dashboard.
+		// Login is supplied via the RPC_LOGIN environment variable, not argv.
 		// CORS stays disabled: --rpc-access-control-origins is omitted.
 		"--rpc-bind-ip", "127.0.0.1",
 		"--rpc-bind-port", "18081",
@@ -162,16 +156,6 @@ func monerodArgs(c Config, logPath string) []string {
 	return a
 }
 
-// monerodStartArgs is the command line actually passed to monerod, including
-// the per-launch RPC login. Callers must not log the password.
-func monerodStartArgs(c Config, logPath string, login rpcLogin) []string {
-	a := monerodArgs(c, logPath)
-	if login.user != "" {
-		a = append(a, "--rpc-login", login.user+":"+login.pass)
-	}
-	return a
-}
-
 func (n *Node) start(c Config) error {
 	if _, err := os.Stat(n.monerod); err != nil {
 		return fmt.Errorf("monerod not found at %s (reinstall the app)", n.monerod)
@@ -190,17 +174,17 @@ func (n *Node) start(c Config) error {
 		return fmt.Errorf("ports 18080/18081 are in use: another Monero node is probably already running on this computer")
 	}
 
-	login, err := newRPCLogin()
+	login, err := loadOrCreateRPCLogin(filepath.Dir(n.store.path))
 	if err != nil {
 		return err
 	}
 	setRPCLogin(login.user, login.pass)
 
-	cmd := exec.Command(n.monerod, monerodStartArgs(c, n.logPath, login)...)
+	cmd := exec.Command(n.monerod, monerodArgs(c, n.logPath)...)
 	cmd.Dir = filepath.Dir(n.monerod)
+	cmd.Env = rpcLoginEnv(login)
 	configureChild(cmd) // no console window, below-normal priority
 	if err := cmd.Start(); err != nil {
-		setRPCLogin("", "")
 		return err
 	}
 	afterStart(cmd, "monerod") // tie to a job object so it dies with us
@@ -240,9 +224,7 @@ func (n *Node) stop() {
 	}
 	n.mu.Lock()
 	n.cmd = nil
-	n.rpcUser, n.rpcPass = "", ""
 	n.mu.Unlock()
-	setRPCLogin("", "")
 }
 
 // Run is the supervisor loop. It reconciles the desired state (config +
@@ -373,8 +355,6 @@ func (n *Node) noteUnexpectedExit() {
 	backoff := restartBackoff(n.failures)
 	n.nextTry = time.Now().Add(backoff)
 	n.cmd = nil
-	n.rpcUser, n.rpcPass = "", ""
-	setRPCLogin("", "")
 	msg := fmt.Sprintf("The Monero node stopped unexpectedly. Retrying in %s.", backoff)
 	if n.failures >= 3 {
 		msg = fmt.Sprintf("The Monero node keeps stopping (%d times). Retrying in %s. Check the node log.", n.failures, backoff)

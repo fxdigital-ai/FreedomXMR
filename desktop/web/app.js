@@ -77,16 +77,54 @@ async function refresh() {
   }
 }
 
+function copyBtn(value) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "copy";
+  b.textContent = "Copy";
+  b.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      b.textContent = "Copied";
+      setTimeout(() => (b.textContent = "Copy"), 1500);
+    } catch (e) {
+      b.textContent = "Copy failed";
+    }
+  };
+  return b;
+}
+
+function fieldRow(label, value) {
+  const row = document.createElement("div");
+  row.className = "pair-field";
+  const k = document.createElement("span");
+  k.className = "k";
+  k.textContent = label;
+  const v = document.createElement("code");
+  v.textContent = value;
+  row.append(k, v, copyBtn(value));
+  return row;
+}
+
 function showAddrs(list, addrs) {
   list.replaceChildren();
   for (const a of addrs) {
     const d = document.createElement("div");
     d.className = "pair";
     const img = document.createElement("img");
-    img.src = a.qr; img.alt = "QR code for " + a.address; img.width = 200; img.height = 200;
-    const code = document.createElement("code");
-    code.textContent = a.address;
-    d.append(img, code);
+    img.src = a.qr; img.alt = "QR code for pairing this node"; img.width = 200; img.height = 200;
+    const fields = document.createElement("div");
+    fields.className = "pair-fields";
+    fields.append(
+      fieldRow("Host", a.host || ""),
+      fieldRow("Port", String(a.port || 18089)),
+      fieldRow("Username", a.username || ""),
+      fieldRow("Password", a.password || ""),
+    );
+    const hint = document.createElement("p");
+    hint.className = "muted";
+    hint.textContent = "Scan the QR code, or copy the fields into your wallet.";
+    d.append(img, hint, fields);
     list.append(d);
   }
 }

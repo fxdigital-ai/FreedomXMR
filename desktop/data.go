@@ -24,8 +24,22 @@ var blockchainFiles = []string{
 func markerPath(dir string) string { return filepath.Join(dir, markerName) }
 
 func hasDataMarker(dir string) bool {
-	st, err := os.Stat(markerPath(dir))
-	return err == nil && !st.IsDir()
+	st, err := os.Lstat(markerPath(dir))
+	return err == nil && st.Mode().IsRegular()
+}
+
+func refuseSymlink(path string) error {
+	st, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if st.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("refusing to follow symlink %s", path)
+	}
+	return nil
 }
 
 // claimDataDir creates the directory if needed and writes the ownership marker.
@@ -33,7 +47,13 @@ func claimDataDir(dir string) error {
 	if err := refuseUnsafeDataDir(dir); err != nil {
 		return err
 	}
+	if err := refuseSymlink(dir); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := refuseSymlink(markerPath(dir)); err != nil {
 		return err
 	}
 	return os.WriteFile(markerPath(dir), []byte("FreedomXMR blockchain data\n"), 0o600)
@@ -114,16 +134,25 @@ func deleteBlockchainData(dir string) error {
 		return err
 	}
 	abs = filepath.Clean(abs)
+	if err := refuseSymlink(abs); err != nil {
+		return err
+	}
 	if !hasDataMarker(abs) {
 		return fmt.Errorf("refusing to delete %s: FreedomXMR marker is missing", abs)
 	}
+	lmdb := filepath.Join(abs, "lmdb")
+	if err := refuseSymlink(lmdb); err != nil {
+		return err
+	}
 	for _, rel := range blockchainFiles {
 		p := filepath.Join(abs, rel)
+		if err := refuseSymlink(p); err != nil {
+			return err
+		}
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 	}
-	lmdb := filepath.Join(abs, "lmdb")
 	if err := os.Remove(lmdb); err != nil && !os.IsNotExist(err) {
 		// Directory not empty or otherwise busy: leave it. Known files are gone.
 		if !isDirNotEmpty(err) {

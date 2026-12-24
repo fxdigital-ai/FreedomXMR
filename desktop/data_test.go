@@ -83,6 +83,30 @@ func TestDeleteBlockchainDataRefusesUnsafe(t *testing.T) {
 	}
 }
 
+func TestDeleteBlockchainDataRefusesSymlinkedLMDB(t *testing.T) {
+	dir := t.TempDir()
+	if err := claimDataDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	target := t.TempDir()
+	secret := filepath.Join(target, "data.mdb")
+	if err := os.WriteFile(secret, []byte("do not delete"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(dir, "lmdb")); err != nil {
+		t.Fatal(err)
+	}
+	if err := deleteBlockchainData(dir); err == nil {
+		t.Fatal("expected refusal for a symlinked lmdb directory")
+	}
+	if _, err := os.Stat(secret); err != nil {
+		t.Fatal("symlink target was modified")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "lmdb")); err != nil {
+		t.Fatal("symlink itself should be left in place")
+	}
+}
+
 func TestClaimDataDirRefusesHome(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {

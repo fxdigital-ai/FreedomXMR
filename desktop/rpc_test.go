@@ -69,17 +69,15 @@ func TestUnauthenticatedLocalRPCRejected(t *testing.T) {
 func TestMonerodArgsRequireRPCLoginAtStart(t *testing.T) {
 	c := defaultConfig(t.TempDir())
 	args := strings.Join(monerodArgs(c, "x.log"), " ")
-	for _, bad := range []string{"--disable-rpc-ban", "--rpc-access-control-origins"} {
+	for _, bad := range []string{"--disable-rpc-ban", "--rpc-access-control-origins", "--rpc-login"} {
 		if strings.Contains(args, bad) {
 			t.Errorf("must not pass %s: %s", bad, args)
 		}
 	}
-	started := strings.Join(monerodStartArgs(c, "x.log", rpcLogin{user: "u", pass: "p"}), " ")
-	if !strings.Contains(started, "--rpc-login u:p") {
-		t.Errorf("start args missing --rpc-login: %s", started)
-	}
-	if strings.Contains(started, "--rpc-access-control-origins") || strings.Contains(started, "--disable-rpc-ban") {
-		t.Errorf("start args weakened RPC auth: %s", started)
+	n := newNode(nil, "/x", "x.log")
+	shown := strings.Join(n.displayArgs(c), " ")
+	if strings.Contains(shown, "--rpc-login") {
+		t.Errorf("display args must not include --rpc-login: %s", shown)
 	}
 }
 

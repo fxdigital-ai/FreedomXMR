@@ -24,7 +24,7 @@ fi
 rm -f "$OUT.gpgerr"
 
 # Confirm the good signature came from the pinned key.
-gpg --batch --status-fd 1 --verify "$IN" 2>/dev/null | grep -q "VALIDSIG $FPR" \
+gpg --batch --status-fd 1 --verify "$IN" 2>/dev/null | grep -E '^\[GNUPG:\] VALIDSIG ' | grep -q "$FPR" \
   || { echo "hashes.txt signature invalid" >&2; rm -f "$OUT"; exit 1; }
 
 [ -s "$OUT" ] || { echo "verified hashes payload is empty" >&2; exit 1; }

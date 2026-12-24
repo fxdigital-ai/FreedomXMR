@@ -16,7 +16,8 @@ import (
 )
 
 // Local, unrestricted RPC. Bound to 127.0.0.1 only; used for status and a
-// graceful stop. Each launch gets a random Digest login that is never logged.
+// graceful stop. The Digest login is persisted in the app config directory
+// and passed to monerod through RPC_LOGIN, never argv or logs.
 const localRPC = "http://127.0.0.1:18081"
 
 // localRPCClientURL is overridden in tests.
@@ -44,18 +45,6 @@ func currentRPCLogin() rpcLogin {
 	rpcAuthMu.RLock()
 	defer rpcAuthMu.RUnlock()
 	return rpcAuth
-}
-
-func newRPCLogin() (rpcLogin, error) {
-	ub := make([]byte, 12)
-	pb := make([]byte, 24)
-	if _, err := rand.Read(ub); err != nil {
-		return rpcLogin{}, err
-	}
-	if _, err := rand.Read(pb); err != nil {
-		return rpcLogin{}, err
-	}
-	return rpcLogin{user: "fx" + hex.EncodeToString(ub), pass: hex.EncodeToString(pb)}, nil
 }
 
 type NodeInfo struct {
