@@ -16,7 +16,8 @@ cp -R "$BIN/tor" "$APP/Contents/MacOS/tor"
 cp "$BIN/MONERO-LICENSE.txt" "$BIN/TOR-LICENSE.txt" "$APP/Contents/Resources/"
 sed "s/__VERSION__/$VER/g" "$HERE/Info.plist" > "$APP/Contents/Info.plist"
 
-# App icon from the tray icon (best effort).
+# App icon from the tray icon (best effort). Icon leftovers stay in $OUT and
+# are never copied into the DMG staging folder.
 if sips -s format png "$SRC/assets/running.ico" --out "$OUT/icon.png" >/dev/null 2>&1; then
   mkdir "$OUT/AppIcon.iconset"
   for s in 16 32 128 256 512; do
@@ -32,18 +33,40 @@ fi
 # right-click → Open the first time.
 #   APPLE_DEVELOPER_ID_CERT_P12_BASE64, APPLE_DEVELOPER_ID_CERT_PASSWORD, APPLE_TEAM_ID
 #   APPLE_NOTARY_KEY_ID, APPLE_NOTARY_ISSUER_ID, APPLE_NOTARY_KEY_P8_BASE64
+#
+# Signing material (temporary keychain, .p12, .p8) lives in a private directory
+# outside $OUT and outside the DMG staging folder, and is deleted on exit.
 SIGNED=0
+SIGN_DIR=""
+KC=""
+STAGE=""
+cleanup() {
+  if [ -n "${KC}" ]; then
+    security delete-keychain "$KC" 2>/dev/null || true
+  fi
+  if [ -n "${SIGN_DIR}" ] && [ -d "${SIGN_DIR}" ]; then
+    rm -rf "$SIGN_DIR"
+  fi
+  if [ -n "${STAGE}" ] && [ -d "${STAGE}" ]; then
+    rm -rf "$STAGE"
+  fi
+}
+trap cleanup EXIT
+
 if [ -n "${APPLE_DEVELOPER_ID_CERT_P12_BASE64:-}" ]; then
-  KC="$OUT/signing.keychain-db"; KCPW="$(uuidgen)"
+  SIGN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/freedomxmr-sign.XXXXXX")"
+  chmod 700 "$SIGN_DIR"
+  KC="$SIGN_DIR/signing.keychain-db"
+  KCPW="$(uuidgen)"
   security create-keychain -p "$KCPW" "$KC"
   security set-keychain-settings -lut 3600 "$KC"
   security unlock-keychain -p "$KCPW" "$KC"
-  echo "$APPLE_DEVELOPER_ID_CERT_P12_BASE64" | base64 --decode > "$OUT/cert.p12"
-  security import "$OUT/cert.p12" -k "$KC" -P "${APPLE_DEVELOPER_ID_CERT_PASSWORD:-}" -T /usr/bin/codesign
-  rm -f "$OUT/cert.p12"
+  echo "$APPLE_DEVELOPER_ID_CERT_P12_BASE64" | base64 --decode > "$SIGN_DIR/cert.p12"
+  chmod 600 "$SIGN_DIR/cert.p12"
+  security import "$SIGN_DIR/cert.p12" -k "$KC" -P "${APPLE_DEVELOPER_ID_CERT_PASSWORD:-}" -T /usr/bin/codesign
+  rm -f "$SIGN_DIR/cert.p12"
   security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$KC" >/dev/null
   security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
-  trap 'security delete-keychain "$KC" 2>/dev/null || true' EXIT
   ID="Developer ID Application"
   [ -n "${APPLE_TEAM_ID:-}" ] && ID=$(security find-identity -v -p codesigning "$KC" | grep -o "\"Developer ID Application: .*($APPLE_TEAM_ID)\"" | head -1 | tr -d '"')
   [ -n "$ID" ] || { echo "Developer ID identity not found in the certificate" >&2; exit 1; }
@@ -66,18 +89,22 @@ if [ "$ARCH" = arm64 ] || arch -x86_64 /usr/bin/true 2>/dev/null; then
   "$APP/Contents/MacOS/tor/tor" --version
 fi
 
-ln -s /Applications "$OUT/Applications"
-hdiutil create -volname "FreedomXMR" -srcfolder "$OUT" -ov -format UDZO \
-  "$SRC/dist/FreedomXMR-$VER-macos-$ARCH.dmg" \
-  -fs HFS+ >/dev/null 2>&1 || hdiutil create -volname FreedomXMR -srcfolder "$APP" -ov -format UDZO "$SRC/dist/FreedomXMR-$VER-macos-$ARCH.dmg"
+# DMG staging contains only the app bundle and the Applications symlink.
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/freedomxmr-dmg.XXXXXX")"
+chmod 700 "$STAGE"
+cp -R "$APP" "$STAGE/FreedomXMR.app"
+ln -s /Applications "$STAGE/Applications"
 DMG="$SRC/dist/FreedomXMR-$VER-macos-$ARCH.dmg"
+hdiutil create -volname "FreedomXMR" -srcfolder "$STAGE" -ov -format UDZO \
+  "$DMG" -fs HFS+ >/dev/null
 if [ "$SIGNED" = 1 ]; then
   codesign --force --timestamp --sign "$ID" "$DMG"
   if [ -n "${APPLE_NOTARY_KEY_P8_BASE64:-}" ]; then
-    echo "$APPLE_NOTARY_KEY_P8_BASE64" | base64 --decode > "$OUT/notary.p8"
+    echo "$APPLE_NOTARY_KEY_P8_BASE64" | base64 --decode > "$SIGN_DIR/notary.p8"
+    chmod 600 "$SIGN_DIR/notary.p8"
     xcrun notarytool submit "$DMG" --wait --timeout 30m \
-      --key "$OUT/notary.p8" --key-id "$APPLE_NOTARY_KEY_ID" --issuer "$APPLE_NOTARY_ISSUER_ID"
-    rm -f "$OUT/notary.p8"
+      --key "$SIGN_DIR/notary.p8" --key-id "$APPLE_NOTARY_KEY_ID" --issuer "$APPLE_NOTARY_ISSUER_ID"
+    rm -f "$SIGN_DIR/notary.p8"
     xcrun stapler staple "$DMG"
     spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
   else

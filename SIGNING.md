@@ -52,11 +52,17 @@ Needs an Apple Developer Program membership ($99/year) for the organization.
 
 ## Check it worked
 
-Push any commit to `main`, open the run in the Actions tab and look for:
+Signing secrets are used only on trusted release refs: the `release` branch
+and `v*` tags. Pull requests, `main`, and other untrusted runs never receive
+the Apple or Azure secrets, and they produce unsigned builds.
+
+Push to the `release` branch (or a `v*` tag), open the run in the Actions tab
+and look for:
 
 - macOS jobs: `codesign --verify` passes and `spctl` prints
-  `source=Notarized Developer ID`.
+  `source=Notarized Developer ID`. The DMG is mounted and checked so it
+  contains only `FreedomXMR.app` and the Applications symlink.
 - Windows job: the *Sign executables* and *Sign MSI* steps run instead of
   being skipped.
 
-Then publish by pushing to the `release` branch (version from `VERSION`).
+Publish by pushing to the `release` branch (version from `VERSION`).
