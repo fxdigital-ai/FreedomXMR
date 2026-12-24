@@ -54,8 +54,23 @@ if command -v sha256sum >/dev/null; then got=$(sha256sum "$listed" | awk '{print
 else got=$(shasum -a 256 "$listed" | awk '{print $1}'); fi
 [ "$want" = "$got" ] || { echo "sha256 mismatch: want=$want got=$got" >&2; exit 1; }
 
+extract_zip() {
+  local archive="$1"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$archive"
+  elif command -v 7z >/dev/null 2>&1; then
+    7z x -y "$archive" >/dev/null
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -m zipfile -e "$archive" .
+  elif command -v python >/dev/null 2>&1; then
+    python -m zipfile -e "$archive" .
+  else
+    tar -xf "$archive"
+  fi
+}
+
 case "$listed" in
-  *.zip) unzip -q "$listed" ;;
+  *.zip) extract_zip "$listed" ;;
   *) tar -xjf "$listed" ;;
 esac
 bin=monerod; [[ "$PLATFORM" == win-* ]] && bin=monerod.exe
